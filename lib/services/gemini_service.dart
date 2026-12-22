@@ -50,8 +50,8 @@ class GeminiException implements Exception {
   String toString() => message;
 }
 
-/// Calls the Gemini API (generateContent) with an image and asks for a
-/// structured JSON nutrition estimate.
+/// Calls the Gemini API (generateContent) with an image or a natural-language
+/// meal description and asks for a structured JSON nutrition estimate.
 class GeminiService {
   final String apiKey;
   final String model;
@@ -62,19 +62,41 @@ class GeminiService {
 
   Uri get _url => Uri.parse('$_base/models/$model:generateContent');
 
-  String _prompt(String lang, String? hint) {
+  String _imagePrompt(String lang, String? hint) {
     final language = lang == 'vi' ? 'Vietnamese' : 'English';
     return '''
 You are a professional nutritionist. Identify every distinct food and drink item visible in the photo and estimate its portion size and nutrition.
-Be especially knowledgeable about Vietnamese and Asian dishes (e.g. phở, bún bò, cơm tấm, bánh mì, gỏi cuốn, chè, trà sữa).
-Estimate the portion weight in grams from visual cues (plate/bowl size, utensils, hands). For mixed dishes like a bowl of phở, return it as ONE item including broth, noodles and toppings.
+Be especially knowledgeable about Vietnamese and Asian dishes (e.g. phở, bún bò, cơm tấm, bánh mì, gỏi cuốn, xôi, chè, cà phê sữa đá, trà sữa).
+Estimate the portion weight in grams from visual cues (plate/bowl size, utensils, hands). For a single composite bowl like phở, return it as ONE item including broth, noodles and toppings.
 ${hint != null && hint.trim().isNotEmpty ? 'User hint about the meal (trust it): "${hint.trim()}".' : ''}
 Return ONLY a JSON object, no markdown, with this exact shape:
 {"items":[{"name":string,"grams":number,"calories":number,"protein":number,"carbs":number,"fat":number,"confidence":number}]}
-- "name": short dish name in $language.
+- "name": concise dish name in $language.
 - calories in kcal, protein/carbs/fat in grams, for the estimated portion (not per 100g).
 - "confidence": 0..1.
 - If there is no food in the image return {"items":[]}.
+''';
+  }
+
+  String _textPrompt(String lang, String description) {
+    final language = lang == 'vi' ? 'Vietnamese' : 'English';
+    return '''
+You are a professional nutritionist specialized in Vietnamese and international cuisine.
+The user described what they ate or drank:
+"""
+${description.trim()}
+"""
+
+Break the description down into each distinct food or drink item and calculate realistic nutrition values:
+- Respect exact quantities, sizes, or modifiers mentioned by the user (e.g. "2 quả", "150g", "1 hộp 180ml", "tô lớn", "tô nhỏ", "ít cơm", "không đường", "ít đường", "thêm quẩy").
+- When no weight is stated, use standard Vietnamese/Asian serving weights in grams (or ml≈g for drinks).
+- Multiply grams, calories, protein, carbs, and fat by the quantity eaten (e.g. "2 quả trứng luộc" -> ~100g total, ~155 kcal total).
+Return ONLY a JSON object, no markdown, with this exact shape:
+{"items":[{"name":string,"grams":number,"calories":number,"protein":number,"carbs":number,"fat":number,"confidence":number}]}
+- "name": concise dish name (include quantity if >1, e.g. "Trứng gà luộc (2 quả)") in $language.
+- calories in kcal, protein/carbs/fat in grams, for the total portion described.
+- "confidence": 0..1 based on how specific the description is.
+- If the input does not mention any food or drink, return {"items":[]}.
 ''';
   }
 
@@ -89,7 +111,7 @@ Return ONLY a JSON object, no markdown, with this exact shape:
         {
           'role': 'user',
           'parts': [
-            {'text': _prompt(lang, hint)},
+            {'text': _imagePrompt(lang, hint)},
             {
               'inline_data': {
                 'mime_type': mimeType,
@@ -107,18 +129,17 @@ Return ONLY a JSON object, no markdown, with this exact shape:
     return _parse(text);
   }
 
-  /// Estimate nutrition from a text description only (manual entry helper).
-  Future<List<DetectedFood>> analyzeText(String description,
-      {String lang = 'vi'}) async {
+  /// Estimate nutrition from a natural-language meal description.
+  Future<List<DetectedFood>> analyzeText(
+    String description, {
+    String lang = 'vi',
+  }) async {
     final body = {
       'contents': [
         {
           'role': 'user',
           'parts': [
-            {
-              'text':
-                  '${_prompt(lang, description)}\nThere is no photo; estimate from the user hint only.'
-            },
+            {'text': _textPrompt(lang, description)},
           ],
         }
       ],
@@ -165,15 +186,18 @@ Return ONLY a JSON object, no markdown, with this exact shape:
       throw GeminiException('HTTP ${res.statusCode}');
     }
     if (res.statusCode != 200) {
-      final msg = (data['error'] as Map?)?['message'] ?? 'HTTP ${res.statusCode}';
+      final msg =
+          (data['error'] as Map?)?['message'] ?? 'HTTP ${res.statusCode}';
       throw GeminiException('$msg');
     }
     final candidates = data['candidates'] as List?;
     if (candidates == null || candidates.isEmpty) {
       final reason = (data['promptFeedback'] as Map?)?['blockReason'];
-      throw GeminiException('Empty response${reason != null ? ' ($reason)' : ''}');
+      throw GeminiException(
+          'Empty response${reason != null ? ' ($reason)' : ''}');
     }
-    final parts = ((candidates.first as Map)['content'] as Map?)?['parts'] as List?;
+    final parts =
+        ((candidates.first as Map)['content'] as Map?)?['parts'] as List?;
     final text = parts
             ?.where((p) => (p as Map)['thought'] != true)
             .map((p) => (p as Map)['text'] ?? '')
@@ -184,7 +208,6 @@ Return ONLY a JSON object, no markdown, with this exact shape:
 
   List<DetectedFood> _parse(String text) {
     var t = text.trim();
-    // Strip ```json fences if the model added them.
     final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)```');
     final m = fence.firstMatch(t);
     if (m != null) t = m.group(1)!.trim();

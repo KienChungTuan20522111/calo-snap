@@ -12,6 +12,8 @@ import '../state.dart';
 import '../widgets/common.dart';
 import 'settings_screen.dart';
 
+enum AnalyzeMode { photo, describe, manual }
+
 /// Editable draft of one food item (AI-detected or manual).
 class _ItemDraft {
   final name = TextEditingController();
@@ -22,7 +24,6 @@ class _ItemDraft {
   final fat = TextEditingController();
   double confidence;
 
-  /// Original AI estimate (for portion multiplier).
   final DetectedFood base;
   double _lastGrams = 0;
 
@@ -40,7 +41,6 @@ class _ItemDraft {
     _lastGrams = base.grams * f;
   }
 
-  /// Scale nutrients proportionally when the weight changes.
   void onGramsChanged() {
     final g = parseNum(grams.text);
     if (g == null || g <= 0 || _lastGrams <= 0) {
@@ -65,10 +65,18 @@ class _ItemDraft {
 }
 
 class AnalyzeScreen extends StatefulWidget {
+  final AnalyzeMode mode;
   final String? imagePath;
   final DateTime day;
   final MealType meal;
-  const AnalyzeScreen({super.key, this.imagePath, required this.day, required this.meal});
+
+  const AnalyzeScreen({
+    super.key,
+    this.mode = AnalyzeMode.manual,
+    this.imagePath,
+    required this.day,
+    required this.meal,
+  });
 
   @override
   State<AnalyzeScreen> createState() => _AnalyzeScreenState();
@@ -84,6 +92,7 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
   bool _autoScale = true;
 
   bool get _hasImage => widget.imagePath != null;
+  bool get _isDescribe => widget.mode == AnalyzeMode.describe && !_hasImage;
 
   @override
   void initState() {
@@ -91,7 +100,7 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_hasImage && context.read<AppState>().geminiApiKey.isNotEmpty) {
         _analyze();
-      } else if (!_hasImage) {
+      } else if (widget.mode == AnalyzeMode.manual && !_hasImage) {
         setState(() => _items.add(_ItemDraft(DetectedFood(name: ''))));
       }
     });
@@ -112,18 +121,26 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
       setState(() => _error = context.tRead('noApiKey'));
       return;
     }
-    if (!_hasImage && _hint.text.trim().isEmpty) return;
+    if (!_hasImage && _hint.text.trim().isEmpty) {
+      showSnack(context, context.tRead('enterDescriptionFirst'), error: true);
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final svc = GeminiService(apiKey: state.geminiApiKey, model: state.geminiModel);
+      final svc =
+          GeminiService(apiKey: state.geminiApiKey, model: state.geminiModel);
       final List<DetectedFood> result;
       if (_hasImage) {
         final bytes = await File(widget.imagePath!).readAsBytes();
-        result = await svc.analyzeImage(bytes, lang: state.languageCode, hint: _hint.text);
+        result = await svc.analyzeImage(
+          bytes,
+          lang: state.languageCode,
+          hint: _hint.text,
+        );
       } else {
         result = await svc.analyzeText(_hint.text, lang: state.languageCode);
       }
@@ -139,7 +156,9 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
         if (result.isEmpty) _error = context.tRead('noFoodDetected');
       });
     } catch (e) {
-      if (mounted) setState(() => _error = '${context.tRead('analyzeFailed')}: $e');
+      if (mounted) {
+        setState(() => _error = '${context.tRead('analyzeFailed')}: $e');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -162,26 +181,33 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
     }
     final state = context.read<AppState>();
     final now = DateTime.now();
-    final time = DateTime(widget.day.year, widget.day.month, widget.day.day, now.hour,
-            now.minute, now.second)
-        .millisecondsSinceEpoch;
+    final time = DateTime(
+      widget.day.year,
+      widget.day.month,
+      widget.day.day,
+      now.hour,
+      now.minute,
+      now.second,
+    ).millisecondsSinceEpoch;
     for (var k = 0; k < valid.length; k++) {
       final i = valid[k];
-      await AppDatabase.instance.upsertFood(FoodEntry(
-        id: const Uuid().v4(),
-        date: dayKey(widget.day),
-        time: time + k,
-        meal: _meal,
-        name: i.name.text.trim(),
-        grams: parseNum(i.grams.text) ?? 0,
-        calories: parseNum(i.kcal.text) ?? 0,
-        protein: parseNum(i.protein.text) ?? 0,
-        carbs: parseNum(i.carbs.text) ?? 0,
-        fat: parseNum(i.fat.text) ?? 0,
-        imagePath: widget.imagePath,
-        note: _hint.text.trim().isEmpty ? null : _hint.text.trim(),
-        updatedAt: now.millisecondsSinceEpoch,
-      ));
+      await AppDatabase.instance.upsertFood(
+        FoodEntry(
+          id: const Uuid().v4(),
+          date: dayKey(widget.day),
+          time: time + k,
+          meal: _meal,
+          name: i.name.text.trim(),
+          grams: parseNum(i.grams.text) ?? 0,
+          calories: parseNum(i.kcal.text) ?? 0,
+          protein: parseNum(i.protein.text) ?? 0,
+          carbs: parseNum(i.carbs.text) ?? 0,
+          fat: parseNum(i.fat.text) ?? 0,
+          imagePath: widget.imagePath,
+          note: _hint.text.trim().isEmpty ? null : _hint.text.trim(),
+          updatedAt: now.millisecondsSinceEpoch,
+        ),
+      );
     }
     await state.dataChanged();
     if (!mounted) return;
@@ -192,67 +218,132 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
     final total = _items.fold<double>(0, (s, i) => s + i.kcalValue);
     final noKey = state.geminiApiKey.isEmpty;
+    final titleKey = _hasImage
+        ? 'detectedItems'
+        : (_isDescribe ? 'describeTitle' : 'manualEntry');
+
     return Scaffold(
-      appBar: AppBar(title: Text(context.t(_hasImage ? 'detectedItems' : 'manualEntry'))),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('${context.t('total')}: ${fmt0(total)} kcal',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold)),
-              ),
-              FilledButton.icon(
-                onPressed: _loading || _items.isEmpty ? null : _save,
-                icon: const Icon(Icons.check),
-                label: Text(context.t('save')),
-              ),
-            ],
+      appBar: AppBar(title: Text(context.t(titleKey))),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardTheme.color,
+          border: Border(
+            top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35)),
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.t('total'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${fmt0(total)} kcal',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: _loading || _items.isEmpty ? null : _save,
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text(context.t('save')),
+                ),
+              ],
+            ),
           ),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (_hasImage)
             ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(24),
               child: AspectRatio(
                 aspectRatio: 4 / 3,
                 child: Image.file(File(widget.imagePath!), fit: BoxFit.cover),
               ),
             ),
-          const SizedBox(height: 12),
+          if (_hasImage) const SizedBox(height: 14),
           SegmentedButton<MealType>(
             showSelectedIcon: false,
             segments: [
               for (final m in MealType.values)
-                ButtonSegment(value: m, label: Text(context.t(m.name), maxLines: 1)),
+                ButtonSegment(
+                  value: m,
+                  label: Text(context.t(m.name), maxLines: 1),
+                ),
             ],
             selected: {_meal},
             onSelectionChanged: (s) => setState(() => _meal = s.first),
           ),
-          const SizedBox(height: 12),
-          if (noKey)
-            Card(
-              color: Theme.of(context).colorScheme.tertiaryContainer,
-              child: ListTile(
-                leading: const Icon(Icons.key),
-                title: Text(context.t('noApiKey')),
-                trailing: TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SettingsScreen(standalone: true))),
-                  child: Text(context.t('goSettings')),
+          const SizedBox(height: 14),
+          if (noKey && (_hasImage || _isDescribe))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Card(
+                color: cs.tertiaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.key_rounded,
+                              color: cs.onTertiaryContainer),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              context.t('noApiKey'),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: cs.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.tonal(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const SettingsScreen(standalone: true),
+                            ),
+                          ),
+                          child: Text(context.t('goSettings')),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          if (!noKey)
+          if (_isDescribe) _buildDescribeBox(context, noKey),
+          if (!_isDescribe && !noKey)
             Row(
               children: [
                 Expanded(
@@ -260,7 +351,7 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
                     controller: _hint,
                     decoration: InputDecoration(
                       labelText: context.t('hintForAi'),
-                      prefixIcon: const Icon(Icons.auto_awesome),
+                      prefixIcon: const Icon(Icons.auto_awesome_rounded),
                     ),
                     onSubmitted: (_) => _analyze(),
                   ),
@@ -269,40 +360,63 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
                 IconButton.filled(
                   tooltip: context.t('reanalyze'),
                   onPressed: _loading ? null : _analyze,
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.refresh_rounded),
                 ),
               ],
             ),
           if (_loading)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 32),
-              child: Column(children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 12),
-                Text(context.t('analyzing')),
-              ]),
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: Column(
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 14),
+                  Text(
+                    context.t('analyzing'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
             ),
           if (_error != null && !_loading)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Card(
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: ListTile(
-                  leading: const Icon(Icons.error_outline),
-                  title: Text(_error!),
-                  trailing: noKey
-                      ? null
-                      : TextButton(onPressed: _analyze, child: Text(context.t('retry'))),
+                color: cs.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline_rounded,
+                          color: cs.onErrorContainer),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: cs.onErrorContainer),
+                        ),
+                      ),
+                      if (!noKey)
+                        TextButton(
+                          onPressed: _analyze,
+                          child: Text(context.t('retry')),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           if (!_loading && _items.isNotEmpty) ...[
-            if (_hasImage) ...[
-              const SizedBox(height: 8),
-              Text(context.t('aiNote'), style: Theme.of(context).textTheme.bodySmall),
+            if (_hasImage || _isDescribe) ...[
+              const SizedBox(height: 12),
+              Text(
+                context.t('aiNote'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               SectionTitle(context.t('portion')),
               Wrap(
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   for (final f in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
                     ChoiceChip(
@@ -317,17 +431,22 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
               contentPadding: EdgeInsets.zero,
               value: _autoScale,
               onChanged: (v) => setState(() => _autoScale = v),
-              title: Text(context.t('autoScale')),
+              title: Text(
+                context.t('autoScale'),
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
             ),
             for (var k = 0; k < _items.length; k++) _itemCard(context, k),
           ],
           if (!_loading)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 6),
               child: OutlinedButton.icon(
-                onPressed: () =>
-                    setState(() => _items.add(_ItemDraft(DetectedFood(name: '')))),
-                icon: const Icon(Icons.add),
+                onPressed: () => setState(
+                  () => _items.add(_ItemDraft(DetectedFood(name: ''))),
+                ),
+                icon: const Icon(Icons.add_rounded),
                 label: Text(context.t('addItem')),
               ),
             ),
@@ -336,7 +455,122 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
     );
   }
 
-  Widget _numField(TextEditingController c, String label, {VoidCallback? onChanged}) =>
+  Widget _buildDescribeBox(BuildContext context, bool noKey) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const IconBadge(
+                  icon: Icons.auto_awesome_rounded,
+                  color: kAiViolet,
+                  size: 38,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.t('describeTitle'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                        ),
+                      ),
+                      Text(
+                        context.t('describeHelper'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _hint,
+              minLines: 3,
+              maxLines: 5,
+              textInputAction: TextInputAction.newline,
+              decoration: InputDecoration(
+                hintText: context.t('describeHint'),
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.t('quickExamples'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final key in ['ex1', 'ex2', 'ex3', 'ex4'])
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(
+                      Icons.add_circle_outline_rounded,
+                      size: 15,
+                      color: kAiViolet,
+                    ),
+                    label: Text(
+                      context.t(key),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: () {
+                      final sample = context.tRead(key);
+                      setState(() {
+                        _hint.text = _hint.text.trim().isEmpty
+                            ? sample
+                            : '${_hint.text.trim()}, $sample';
+                        _hint.selection = TextSelection.collapsed(
+                          offset: _hint.text.length,
+                        );
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _loading || noKey ? null : _analyze,
+                style: FilledButton.styleFrom(
+                  backgroundColor: kAiViolet,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: Text(
+                  context.t(_items.isEmpty ? 'calcCaloAi' : 'reanalyze'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _numField(
+    TextEditingController c,
+    String label, {
+    VoidCallback? onChanged,
+  }) =>
       Expanded(
         child: TextField(
           controller: c,
@@ -351,11 +585,12 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
 
   Widget _itemCard(BuildContext context, int k) {
     final i = _items[k];
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             children: [
               Row(
@@ -363,14 +598,16 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
                   Expanded(
                     child: TextField(
                       controller: i.name,
-                      decoration: InputDecoration(labelText: context.t('foodName')),
+                      decoration:
+                          InputDecoration(labelText: context.t('foodName')),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   IconButton(
                     onPressed: () => setState(() {
                       _items.removeAt(k).dispose();
                     }),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: Icon(Icons.delete_outline_rounded, color: cs.error),
                   ),
                 ],
               ),
@@ -378,27 +615,36 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                        '${context.t('confidence')}: ${(i.confidence * 100).round()}%',
-                        style: Theme.of(context).textTheme.bodySmall),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: MacroPill(
+                      text:
+                          '${context.t('confidence')}: ${(i.confidence * 100).round()}%',
+                      color: cs.primary,
+                    ),
                   ),
                 ),
               const SizedBox(height: 10),
-              Row(children: [
-                _numField(i.grams, context.t('grams'),
-                    onChanged: _autoScale ? i.onGramsChanged : null),
-                const SizedBox(width: 8),
-                _numField(i.kcal, context.t('calories')),
-              ]),
+              Row(
+                children: [
+                  _numField(
+                    i.grams,
+                    context.t('grams'),
+                    onChanged: _autoScale ? i.onGramsChanged : null,
+                  ),
+                  const SizedBox(width: 8),
+                  _numField(i.kcal, context.t('calories')),
+                ],
+              ),
               const SizedBox(height: 10),
-              Row(children: [
-                _numField(i.protein, context.t('proteinG')),
-                const SizedBox(width: 8),
-                _numField(i.carbs, context.t('carbsG')),
-                const SizedBox(width: 8),
-                _numField(i.fat, context.t('fatG')),
-              ]),
+              Row(
+                children: [
+                  _numField(i.protein, context.t('proteinG')),
+                  const SizedBox(width: 8),
+                  _numField(i.carbs, context.t('carbsG')),
+                  const SizedBox(width: 8),
+                  _numField(i.fat, context.t('fatG')),
+                ],
+              ),
             ],
           ),
         ),
@@ -426,14 +672,16 @@ class _FoodEntryEditor extends StatefulWidget {
 }
 
 class _FoodEntryEditorState extends State<_FoodEntryEditor> {
-  late final _draft = _ItemDraft(DetectedFood(
-    name: widget.entry.name,
-    grams: widget.entry.grams,
-    calories: widget.entry.calories,
-    protein: widget.entry.protein,
-    carbs: widget.entry.carbs,
-    fat: widget.entry.fat,
-  ));
+  late final _draft = _ItemDraft(
+    DetectedFood(
+      name: widget.entry.name,
+      grams: widget.entry.grams,
+      calories: widget.entry.calories,
+      protein: widget.entry.protein,
+      carbs: widget.entry.carbs,
+      fat: widget.entry.fat,
+    ),
+  );
   late MealType _meal = widget.entry.meal;
   bool _autoScale = true;
 
@@ -463,7 +711,12 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
     if (mounted) Navigator.pop(context, true);
   }
 
-  Widget _num(TextEditingController c, String label, {VoidCallback? onChanged}) => Expanded(
+  Widget _num(
+    TextEditingController c,
+    String label, {
+    VoidCallback? onChanged,
+  }) =>
+      Expanded(
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -476,26 +729,45 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
   Widget build(BuildContext context) {
     final img = widget.entry.imagePath;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(context.t('editFood'), style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              context.t('editFood'),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             if (img != null && File(img).existsSync())
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.file(File(img), height: 160, width: double.infinity, fit: BoxFit.cover),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.file(
+                    File(img),
+                    height: 160,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             SegmentedButton<MealType>(
               showSelectedIcon: false,
               segments: [
                 for (final m in MealType.values)
-                  ButtonSegment(value: m, label: Text(context.t(m.name), maxLines: 1)),
+                  ButtonSegment(
+                    value: m,
+                    label: Text(context.t(m.name), maxLines: 1),
+                  ),
               ],
               selected: {_meal},
               onSelectionChanged: (s) => setState(() => _meal = s.first),
@@ -511,32 +783,43 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
               onChanged: (v) => setState(() => _autoScale = v),
               title: Text(context.t('autoScale')),
             ),
-            Row(children: [
-              _num(_draft.grams, context.t('grams'),
-                  onChanged: _autoScale ? _draft.onGramsChanged : null),
-              const SizedBox(width: 8),
-              _num(_draft.kcal, context.t('calories')),
-            ]),
+            Row(
+              children: [
+                _num(
+                  _draft.grams,
+                  context.t('grams'),
+                  onChanged: _autoScale ? _draft.onGramsChanged : null,
+                ),
+                const SizedBox(width: 8),
+                _num(_draft.kcal, context.t('calories')),
+              ],
+            ),
             const SizedBox(height: 10),
-            Row(children: [
-              _num(_draft.protein, context.t('proteinG')),
-              const SizedBox(width: 8),
-              _num(_draft.carbs, context.t('carbsG')),
-              const SizedBox(width: 8),
-              _num(_draft.fat, context.t('fatG')),
-            ]),
+            Row(
+              children: [
+                _num(_draft.protein, context.t('proteinG')),
+                const SizedBox(width: 8),
+                _num(_draft.carbs, context.t('carbsG')),
+                const SizedBox(width: 8),
+                _num(_draft.fat, context.t('fatG')),
+              ],
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
                 TextButton.icon(
                   onPressed: _delete,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(Icons.delete_outline_rounded),
                   label: Text(context.t('delete')),
                   style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error),
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
                 ),
                 const Spacer(),
-                FilledButton(onPressed: _save, child: Text(context.t('save'))),
+                FilledButton(
+                  onPressed: _save,
+                  child: Text(context.t('saveShort')),
+                ),
               ],
             ),
           ],

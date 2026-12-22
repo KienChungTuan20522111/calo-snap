@@ -18,30 +18,49 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    const pages = [TodayScreen(), WeightScreen(), StatsScreen(), SettingsScreen()];
+    final cs = Theme.of(context).colorScheme;
+    const pages = [
+      TodayScreen(),
+      WeightScreen(),
+      StatsScreen(),
+      SettingsScreen(),
+    ];
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-              icon: const Icon(Icons.restaurant_menu_outlined),
-              selectedIcon: const Icon(Icons.restaurant_menu),
-              label: context.t('navToday')),
-          NavigationDestination(
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: cs.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: (i) => setState(() => _index = i),
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.bolt_outlined),
+              selectedIcon: const Icon(Icons.bolt_rounded),
+              label: context.t('navToday'),
+            ),
+            NavigationDestination(
               icon: const Icon(Icons.monitor_weight_outlined),
-              selectedIcon: const Icon(Icons.monitor_weight),
-              label: context.t('navWeight')),
-          NavigationDestination(
-              icon: const Icon(Icons.bar_chart_outlined),
-              selectedIcon: const Icon(Icons.bar_chart),
-              label: context.t('navStats')),
-          NavigationDestination(
-              icon: const Icon(Icons.settings_outlined),
-              selectedIcon: const Icon(Icons.settings),
-              label: context.t('navSettings')),
-        ],
+              selectedIcon: const Icon(Icons.monitor_weight_rounded),
+              label: context.t('navWeight'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.insights_outlined),
+              selectedIcon: const Icon(Icons.insights_rounded),
+              label: context.t('navStats'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.tune_outlined),
+              selectedIcon: const Icon(Icons.tune_rounded),
+              label: context.t('navSettings'),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'state.dart';
 
-/// Lightweight bilingual strings (Vietnamese / English).
+/// Lightweight bilingual strings (Vietnamese / English) – v1.1.
 const Map<String, Map<String, String>> _strings = {
   'appName': {'vi': 'CaloSnap', 'en': 'CaloSnap'},
   // Navigation
@@ -17,20 +17,23 @@ const Map<String, Map<String, String>> _strings = {
   'dinner': {'vi': 'Bữa tối', 'en': 'Dinner'},
   'snack': {'vi': 'Ăn vặt', 'en': 'Snack'},
   // Today
-  'eaten': {'vi': 'Đã ăn', 'en': 'Eaten'},
+  'eaten': {'vi': 'Đã nạp', 'en': 'Eaten'},
   'remaining': {'vi': 'Còn lại', 'en': 'Remaining'},
-  'over': {'vi': 'Vượt', 'en': 'Over'},
+  'over': {'vi': 'Vượt mức', 'en': 'Over'},
   'goal': {'vi': 'Mục tiêu', 'en': 'Goal'},
   'protein': {'vi': 'Đạm', 'en': 'Protein'},
   'carbs': {'vi': 'Tinh bột', 'en': 'Carbs'},
   'fat': {'vi': 'Chất béo', 'en': 'Fat'},
   'kcal': {'vi': 'kcal', 'en': 'kcal'},
-  'noFood': {'vi': 'Chưa có món nào', 'en': 'No food yet'},
-  'takePhoto': {'vi': 'Chụp ảnh', 'en': 'Take photo'},
-  'fromGallery': {'vi': 'Chọn từ thư viện', 'en': 'From gallery'},
+  'noFood': {'vi': 'Chưa ghi món nào cho bữa này', 'en': 'No food logged yet'},
+  'takePhoto': {'vi': 'Chụp ảnh AI', 'en': 'Snap photo'},
+  'takePhotoSub': {'vi': 'Nhận diện từ camera', 'en': 'Analyze with camera'},
+  'fromGallery': {'vi': 'Thư viện ảnh', 'en': 'Photo gallery'},
+  'describeFood': {'vi': 'Mô tả món ăn', 'en': 'Describe meal'},
+  'describeFoodSub': {'vi': 'AI tính calo từ lời tả', 'en': 'AI estimates from text'},
   'manualEntry': {'vi': 'Nhập thủ công', 'en': 'Manual entry'},
   'recentFoods': {'vi': 'Món gần đây', 'en': 'Recent foods'},
-  'addFood': {'vi': 'Thêm món ăn', 'en': 'Add food'},
+  'addFood': {'vi': 'Thêm món', 'en': 'Add food'},
   'today': {'vi': 'Hôm nay', 'en': 'Today'},
   'yesterday': {'vi': 'Hôm qua', 'en': 'Yesterday'},
   'delete': {'vi': 'Xóa', 'en': 'Delete'},
@@ -38,71 +41,109 @@ const Map<String, Map<String, String>> _strings = {
   'undo': {'vi': 'Hoàn tác', 'en': 'Undo'},
   'edit': {'vi': 'Sửa', 'en': 'Edit'},
   'cancel': {'vi': 'Hủy', 'en': 'Cancel'},
-  'save': {'vi': 'Lưu', 'en': 'Save'},
+  'save': {'vi': 'Lưu vào nhật ký', 'en': 'Save to diary'},
+  'saveShort': {'vi': 'Lưu', 'en': 'Save'},
   'ok': {'vi': 'OK', 'en': 'OK'},
   'close': {'vi': 'Đóng', 'en': 'Close'},
-  // Analyze
+  'copied': {'vi': 'Đã sao chép vào bộ nhớ tạm', 'en': 'Copied to clipboard'},
+  'copy': {'vi': 'Sao chép', 'en': 'Copy'},
+  // Describe & Analyze
+  'describeTitle': {'vi': 'Mô tả bữa ăn cho AI', 'en': 'Describe your meal'},
+  'describeHint': {
+    'vi':
+        'Ví dụ: 1 tô phở bò tái nạm tô lớn, thêm 1 quẩy và 1 ly cà phê sữa đá ít đường...',
+    'en':
+        'E.g. 1 large bowl of beef pho, 2 fried eggs, and an iced milk coffee with less sugar...'
+  },
+  'describeHelper': {
+    'vi':
+        'Ghi rõ số lượng, kích cỡ (tô nhỏ/lớn, số gram, ít cơm, không đường...) để AI tính chuẩn hơn.',
+    'en':
+        'Include amounts or sizes (small/large bowl, grams, less sugar...) for higher accuracy.'
+  },
+  'calcCaloAi': {'vi': 'Tính calo bằng AI', 'en': 'Calculate with AI'},
+  'quickExamples': {'vi': 'Gợi ý mẫu thử nhanh', 'en': 'Quick examples'},
+  'ex1': {
+    'vi': '1 tô phở bò tái + 1 ly trà đá',
+    'en': '1 bowl of rare beef pho + iced tea'
+  },
+  'ex2': {
+    'vi': 'Cơm tấm sườn bì chả + trứng ốp la',
+    'en': 'Broken rice with grilled pork chop & fried egg'
+  },
+  'ex3': {
+    'vi': '2 quả trứng luộc, 1 củ khoai lang 150g, 1 hộp sữa không đường',
+    'en': '2 boiled eggs, 150g sweet potato, 1 unsweetened milk box'
+  },
+  'ex4': {
+    'vi': '1 ổ bánh mì thịt đầy đủ + 1 ly cà phê sữa đá ít đường',
+    'en': '1 Vietnamese pork banh mi + iced milk coffee less sugar'
+  },
   'analyzing': {
-    'vi': 'AI đang phân tích món ăn...',
-    'en': 'AI is analyzing your food...'
+    'vi': 'Gemini AI đang phân tích dinh dưỡng...',
+    'en': 'Gemini AI is calculating nutrition...'
   },
   'analyzeFailed': {'vi': 'Phân tích thất bại', 'en': 'Analysis failed'},
   'retry': {'vi': 'Thử lại', 'en': 'Retry'},
-  'reanalyze': {'vi': 'Phân tích lại', 'en': 'Re-analyze'},
+  'reanalyze': {'vi': 'Tính lại', 'en': 'Re-analyze'},
   'hintForAi': {
-    'vi': 'Gợi ý cho AI (vd: "phở bò tái, tô lớn")',
-    'en': 'Hint for AI (e.g. "large beef pho")'
+    'vi': 'Gợi ý thêm cho AI (vd: "phở bò tái, tô lớn")',
+    'en': 'Extra hint for AI (e.g. "large beef pho")'
   },
-  'detectedItems': {'vi': 'Món nhận diện được', 'en': 'Detected items'},
-  'addItem': {'vi': 'Thêm món', 'en': 'Add item'},
+  'detectedItems': {'vi': 'Kết quả phân tích AI', 'en': 'AI nutrition breakdown'},
+  'addItem': {'vi': 'Thêm món thủ công', 'en': 'Add item manually'},
   'foodName': {'vi': 'Tên món', 'en': 'Food name'},
   'grams': {'vi': 'Khối lượng (g)', 'en': 'Weight (g)'},
   'calories': {'vi': 'Calo (kcal)', 'en': 'Calories (kcal)'},
   'proteinG': {'vi': 'Đạm (g)', 'en': 'Protein (g)'},
   'carbsG': {'vi': 'Tinh bột (g)', 'en': 'Carbs (g)'},
   'fatG': {'vi': 'Chất béo (g)', 'en': 'Fat (g)'},
-  'portion': {'vi': 'Khẩu phần', 'en': 'Portion'},
+  'portion': {'vi': 'Hệ số khẩu phần', 'en': 'Portion multiplier'},
   'meal': {'vi': 'Bữa', 'en': 'Meal'},
-  'total': {'vi': 'Tổng', 'en': 'Total'},
+  'total': {'vi': 'Tổng cộng', 'en': 'Total'},
   'confidence': {'vi': 'Độ tin cậy', 'en': 'Confidence'},
   'aiNote': {
-    'vi': 'Kết quả AI chỉ là ước tính, hãy chỉnh lại nếu cần.',
-    'en': 'AI results are estimates – adjust if needed.'
+    'vi': 'Số liệu AI là ước tính — bạn có thể chỉnh trực tiếp bên dưới.',
+    'en': 'AI numbers are estimates — tweak any field below.'
   },
   'noApiKey': {
-    'vi': 'Chưa có Gemini API key. Vào Cài đặt để nhập key.',
-    'en': 'No Gemini API key. Add one in Settings.'
+    'vi': 'Chưa nhập Gemini API key. Vào Cài đặt để dán key trước khi dùng AI.',
+    'en': 'No Gemini API key yet. Add your key in Settings to use AI.'
   },
   'goSettings': {'vi': 'Mở Cài đặt', 'en': 'Open Settings'},
   'noFoodDetected': {
-    'vi': 'Không nhận diện được món ăn nào trong ảnh.',
-    'en': 'No food detected in this photo.'
+    'vi': 'Chưa nhận diện được món ăn nào. Hãy mô tả rõ hơn hoặc chụp lại.',
+    'en': 'No food recognized. Try adding more detail or another photo.'
   },
-  'saved': {'vi': 'Đã lưu', 'en': 'Saved'},
-  'editFood': {'vi': 'Sửa món ăn', 'en': 'Edit food'},
-  'required': {'vi': 'Bắt buộc', 'en': 'Required'},
+  'enterDescriptionFirst': {
+    'vi': 'Hãy nhập mô tả món ăn trước khi phân tích',
+    'en': 'Please type what you ate first'
+  },
+  'saved': {'vi': 'Đã lưu vào nhật ký!', 'en': 'Saved to diary!'},
+  'editFood': {'vi': 'Chỉnh sửa món ăn', 'en': 'Edit food entry'},
+  'required': {'vi': 'Vui lòng nhập tên món ăn', 'en': 'Food name is required'},
   'autoScale': {
-    'vi': 'Tự tính lại theo khối lượng',
-    'en': 'Auto-scale with weight'
+    'vi': 'Đổi gram tự nhân lại calo & macro',
+    'en': 'Auto-scale calories & macros with weight'
   },
   // Weight
   'currentWeight': {'vi': 'Hiện tại', 'en': 'Current'},
   'startWeight': {'vi': 'Ban đầu', 'en': 'Start'},
   'targetWeight': {'vi': 'Mục tiêu', 'en': 'Target'},
-  'logWeight': {'vi': 'Ghi cân nặng', 'en': 'Log weight'},
+  'logWeight': {'vi': 'Cập nhật cân nặng', 'en': 'Log weight'},
   'weightKg': {'vi': 'Cân nặng (kg)', 'en': 'Weight (kg)'},
   'date': {'vi': 'Ngày', 'en': 'Date'},
-  'history': {'vi': 'Lịch sử', 'en': 'History'},
+  'history': {'vi': 'Lịch sử cân', 'en': 'Weight history'},
   'noWeight': {
-    'vi': 'Chưa có dữ liệu cân nặng. Nhấn + để thêm.',
-    'en': 'No weight data yet. Tap + to add.'
+    'vi': 'Chưa có dữ liệu cân nặng. Nhấn nút + để ghi lần cân đầu tiên.',
+    'en': 'No weight logs yet. Tap + to record your first weigh-in.'
   },
-  'toGo': {'vi': 'Còn cách mục tiêu', 'en': 'To go'},
-  'reached': {'vi': 'Đã đạt mục tiêu!', 'en': 'Goal reached!'},
+  'toGo': {'vi': 'Còn cách đích', 'en': 'To goal'},
+  'reached': {'vi': 'Đạt mục tiêu!', 'en': 'Goal reached!'},
   'change': {'vi': 'Thay đổi', 'en': 'Change'},
   'bmi': {'vi': 'BMI', 'en': 'BMI'},
   'bmiUnder': {'vi': 'Thiếu cân', 'en': 'Underweight'},
-  'bmiNormal': {'vi': 'Bình thường', 'en': 'Normal'},
+  'bmiNormal': {'vi': 'Chuẩn', 'en': 'Normal'},
   'bmiOver': {'vi': 'Thừa cân', 'en': 'Overweight'},
   'bmiObese': {'vi': 'Béo phì', 'en': 'Obese'},
   'range1M': {'vi': '1T', 'en': '1M'},
@@ -111,23 +152,23 @@ const Map<String, Map<String, String>> _strings = {
   'range1Y': {'vi': '1N', 'en': '1Y'},
   'rangeAll': {'vi': 'Tất cả', 'en': 'All'},
   // Stats
-  'week': {'vi': '7 ngày', 'en': '7 days'},
-  'month': {'vi': '30 ngày', 'en': '30 days'},
-  'caloriesChart': {'vi': 'Calo mỗi ngày', 'en': 'Daily calories'},
-  'avgPerDay': {'vi': 'Trung bình/ngày', 'en': 'Average/day'},
+  'week': {'vi': '7 ngày qua', 'en': 'Last 7 days'},
+  'month': {'vi': '30 ngày qua', 'en': 'Last 30 days'},
+  'caloriesChart': {'vi': 'Biểu đồ calo mỗi ngày', 'en': 'Daily calories'},
+  'avgPerDay': {'vi': 'TB / ngày', 'en': 'Avg / day'},
   'daysLogged': {'vi': 'Ngày đã ghi', 'en': 'Days logged'},
-  'daysOnTarget': {'vi': 'Ngày đạt mục tiêu', 'en': 'Days on target'},
-  'macroAvg': {'vi': 'Tỉ lệ dinh dưỡng TB', 'en': 'Average macros'},
-  'noData': {'vi': 'Chưa có dữ liệu', 'en': 'No data yet'},
+  'daysOnTarget': {'vi': 'Đạt mục tiêu', 'en': 'On target'},
+  'macroAvg': {'vi': 'Cơ cấu dinh dưỡng trung bình', 'en': 'Average macro split'},
+  'noData': {'vi': 'Chưa có dữ liệu trong khoảng này', 'en': 'No data in this range'},
   'weightTrend': {'vi': 'Xu hướng cân nặng', 'en': 'Weight trend'},
   // Profile / onboarding
   'welcome': {'vi': 'Chào mừng đến CaloSnap', 'en': 'Welcome to CaloSnap'},
   'welcomeSub': {
-    'vi': 'Nhập vài thông tin để tính mục tiêu calo hằng ngày của bạn.',
-    'en': 'Tell us a bit about you to calculate your daily calorie goal.'
+    'vi': 'Thiết lập hồ sơ để tính chuẩn BMR, TDEE và lộ trình calo hằng ngày.',
+    'en': 'Set up your profile to calculate BMR, TDEE and your daily calorie target.'
   },
   'profile': {'vi': 'Hồ sơ & Mục tiêu', 'en': 'Profile & Goals'},
-  'name': {'vi': 'Tên', 'en': 'Name'},
+  'name': {'vi': 'Tên hiển thị', 'en': 'Display name'},
   'gender': {'vi': 'Giới tính', 'en': 'Gender'},
   'male': {'vi': 'Nam', 'en': 'Male'},
   'female': {'vi': 'Nữ', 'en': 'Female'},
@@ -135,119 +176,162 @@ const Map<String, Map<String, String>> _strings = {
   'height': {'vi': 'Chiều cao (cm)', 'en': 'Height (cm)'},
   'activity': {'vi': 'Mức độ vận động', 'en': 'Activity level'},
   'sedentary': {
-    'vi': 'Ít vận động (ngồi nhiều)',
-    'en': 'Sedentary (little exercise)'
+    'vi': 'Ít vận động (văn phòng)',
+    'en': 'Sedentary (desk job)'
   },
   'light': {'vi': 'Nhẹ (1–3 buổi/tuần)', 'en': 'Light (1–3 days/week)'},
   'moderate': {
     'vi': 'Vừa (3–5 buổi/tuần)',
     'en': 'Moderate (3–5 days/week)'
   },
-  'active': {'vi': 'Nhiều (6–7 buổi/tuần)', 'en': 'Active (6–7 days/week)'},
+  'active': {'vi': 'Năng động (6–7 buổi/tuần)', 'en': 'Active (6–7 days/week)'},
   'veryActive': {
-    'vi': 'Rất nhiều (lao động nặng)',
-    'en': 'Very active (physical job)'
+    'vi': 'Cường độ cao (lao động nặng)',
+    'en': 'Very active (intense training)'
   },
-  'goalType': {'vi': 'Mục tiêu', 'en': 'Goal'},
-  'lose': {'vi': 'Giảm cân', 'en': 'Lose weight'},
+  'goalType': {'vi': 'Mục tiêu cân nặng', 'en': 'Weight goal'},
+  'lose': {'vi': 'Giảm cân', 'en': 'Lose'},
   'maintain': {'vi': 'Giữ cân', 'en': 'Maintain'},
-  'gain': {'vi': 'Tăng cân', 'en': 'Gain weight'},
-  'weeklyRate': {'vi': 'Tốc độ (kg/tuần)', 'en': 'Rate (kg/week)'},
+  'gain': {'vi': 'Tăng cân', 'en': 'Gain'},
+  'weeklyRate': {'vi': 'Tốc độ mong muốn (kg/tuần)', 'en': 'Target pace (kg/week)'},
   'customCalories': {
-    'vi': 'Tự đặt calo/ngày (bỏ trống = tự tính)',
-    'en': 'Custom kcal/day (empty = auto)'
+    'vi': 'Tự đặt calo/ngày (để trống = tự tính theo TDEE)',
+    'en': 'Custom kcal/day (leave blank = auto TDEE)'
   },
-  'macroSplit': {'vi': 'Tỉ lệ macro (%)', 'en': 'Macro split (%)'},
+  'macroSplit': {'vi': 'Tỉ lệ Macro (%)', 'en': 'Macro ratio (%)'},
   'macroSumError': {
-    'vi': 'Tổng tỉ lệ phải bằng 100%',
-    'en': 'Macros must add up to 100%'
+    'vi': 'Tổng 3 tỉ lệ Đạm + Tinh bột + Béo phải bằng 100%',
+    'en': 'Protein + Carbs + Fat must equal 100%'
   },
-  'calcResult': {'vi': 'Kết quả tính toán', 'en': 'Calculated'},
-  'bmr': {'vi': 'BMR (trao đổi chất cơ bản)', 'en': 'BMR'},
+  'calcResult': {'vi': 'Chỉ số cơ thể & Mục tiêu', 'en': 'Your body metrics'},
+  'bmr': {'vi': 'BMR (trao đổi chất nền)', 'en': 'BMR'},
   'tdee': {'vi': 'TDEE (tiêu hao mỗi ngày)', 'en': 'TDEE'},
-  'dailyGoal': {'vi': 'Mục tiêu calo/ngày', 'en': 'Daily calorie goal'},
-  'start': {'vi': 'Bắt đầu', 'en': 'Get started'},
-  'invalid': {'vi': 'Không hợp lệ', 'en': 'Invalid'},
+  'dailyGoal': {'vi': 'Mục tiêu calo / ngày', 'en': 'Daily calorie target'},
+  'start': {'vi': 'Bắt đầu hành trình', 'en': 'Start tracking'},
+  'invalid': {'vi': 'Giá trị chưa hợp lệ', 'en': 'Invalid value'},
   // Settings
-  'general': {'vi': 'Chung', 'en': 'General'},
+  'general': {'vi': 'Giao diện & Ngôn ngữ', 'en': 'Appearance & Language'},
   'language': {'vi': 'Ngôn ngữ', 'en': 'Language'},
-  'theme': {'vi': 'Giao diện', 'en': 'Theme'},
-  'themeSystem': {'vi': 'Theo hệ thống', 'en': 'System'},
+  'theme': {'vi': 'Chế độ màu', 'en': 'Theme'},
+  'themeSystem': {'vi': 'Hệ thống', 'en': 'System'},
   'themeLight': {'vi': 'Sáng', 'en': 'Light'},
   'themeDark': {'vi': 'Tối', 'en': 'Dark'},
-  'aiSettings': {'vi': 'AI nhận diện món ăn', 'en': 'AI food recognition'},
-  'apiKey': {'vi': 'Gemini API key', 'en': 'Gemini API key'},
+  'aiSettings': {'vi': 'Gemini AI', 'en': 'Gemini AI'},
+  'apiKey': {'vi': 'Gemini API Key', 'en': 'Gemini API Key'},
   'apiKeyHelp': {
-    'vi': 'Lấy key miễn phí tại aistudio.google.com/apikey',
-    'en': 'Get a free key at aistudio.google.com/apikey'
+    'vi': 'Lấy key tại Google AI Studio (aistudio.google.com/apikey)',
+    'en': 'Get a key from Google AI Studio (aistudio.google.com/apikey)'
   },
-  'model': {'vi': 'Model', 'en': 'Model'},
-  'testKey': {'vi': 'Kiểm tra kết nối', 'en': 'Test connection'},
-  'keyOk': {'vi': 'Kết nối thành công!', 'en': 'Connection OK!'},
-  'notSet': {'vi': 'Chưa đặt', 'en': 'Not set'},
-  'data': {'vi': 'Dữ liệu & Sao lưu', 'en': 'Data & Backup'},
-  'exportData': {'vi': 'Xuất dữ liệu (file JSON)', 'en': 'Export data (JSON)'},
-  'importData': {'vi': 'Nhập dữ liệu từ file', 'en': 'Import data from file'},
+  'getApiKeyBtn': {'vi': 'Mở AI Studio lấy Key', 'en': 'Get Key in AI Studio'},
+  'model': {'vi': 'Model Gemini', 'en': 'Gemini model'},
+  'testKey': {'vi': 'Kiểm tra kết nối AI', 'en': 'Test AI connection'},
+  'keyOk': {'vi': 'Kết nối Gemini AI thành công!', 'en': 'Gemini AI connected!'},
+  'notSet': {'vi': 'Chưa thiết lập', 'en': 'Not configured'},
+  'data': {'vi': 'Sao lưu trên máy', 'en': 'Local backup'},
+  'exportData': {'vi': 'Xuất file sao lưu (.json)', 'en': 'Export backup (.json)'},
+  'importData': {'vi': 'Nhập dữ liệu từ file', 'en': 'Import backup file'},
   'shareBackup': {'vi': 'Chia sẻ file sao lưu', 'en': 'Share backup file'},
-  'exported': {'vi': 'Đã xuất dữ liệu', 'en': 'Data exported'},
+  'exported': {'vi': 'Đã lưu file sao lưu!', 'en': 'Backup exported!'},
   'imported': {
-    'vi': 'Đã nhập: {n} bản ghi được cập nhật',
-    'en': 'Imported: {n} records updated'
+    'vi': 'Hoàn tất: {n} bản ghi đã cập nhật',
+    'en': 'Done: {n} records updated'
   },
-  'importMode': {'vi': 'Cách nhập dữ liệu', 'en': 'Import mode'},
+  'importMode': {'vi': 'Chọn chế độ nhập', 'en': 'Choose import mode'},
   'importMerge': {
-    'vi': 'Gộp (giữ bản mới nhất)',
-    'en': 'Merge (keep newest)'
+    'vi': 'Gộp thông minh (giữ bản ghi mới nhất)',
+    'en': 'Smart merge (keep newest)'
   },
   'importReplace': {
-    'vi': 'Thay thế toàn bộ dữ liệu hiện tại',
+    'vi': 'Ghi đè toàn bộ dữ liệu hiện tại',
     'en': 'Replace all current data'
   },
-  'invalidFile': {'vi': 'File không hợp lệ', 'en': 'Invalid file'},
-  'googleDrive': {'vi': 'Google Drive', 'en': 'Google Drive'},
+  'invalidFile': {'vi': 'File sao lưu không đúng định dạng CaloSnap', 'en': 'Not a valid CaloSnap backup'},
+  // Google Drive
+  'googleDrive': {'vi': 'Đồng bộ Google Drive', 'en': 'Google Drive Sync'},
   'driveConnect': {'vi': 'Kết nối Google Drive', 'en': 'Connect Google Drive'},
   'driveDisconnect': {'vi': 'Ngắt kết nối', 'en': 'Disconnect'},
-  'driveUpload': {'vi': 'Sao lưu lên Drive', 'en': 'Back up to Drive'},
-  'driveDownload': {'vi': 'Khôi phục từ Drive', 'en': 'Restore from Drive'},
-  'driveSync': {
-    'vi': 'Đồng bộ 2 chiều',
-    'en': 'Two-way sync'
-  },
+  'driveUpload': {'vi': 'Tải lên Drive', 'en': 'Back up now'},
+  'driveDownload': {'vi': 'Khôi phục từ Drive', 'en': 'Restore'},
+  'driveSync': {'vi': 'Đồng bộ 2 chiều', 'en': 'Two-way sync'},
   'driveSyncSub': {
-    'vi': 'Gộp dữ liệu Drive với máy rồi tải bản gộp lên',
-    'en': 'Merge Drive data with this device, then upload'
+    'vi': 'Gộp dữ liệu trên Drive với máy rồi cập nhật bản mới nhất',
+    'en': 'Merge Drive backup with local logs and upload merged result'
   },
   'driveConnected': {'vi': 'Đã kết nối', 'en': 'Connected'},
-  'driveNotConnected': {
-    'vi': 'Chưa kết nối',
-    'en': 'Not connected'
-  },
-  'lastSync': {'vi': 'Lần đồng bộ cuối', 'en': 'Last sync'},
-  'driveUploaded': {'vi': 'Đã sao lưu lên Drive', 'en': 'Backed up to Drive'},
+  'driveNotConnected': {'vi': 'Chưa kết nối tài khoản', 'en': 'Not connected'},
+  'lastSync': {'vi': 'Đồng bộ cuối', 'en': 'Last sync'},
+  'driveUploaded': {'vi': 'Đã sao lưu lên Google Drive!', 'en': 'Backed up to Google Drive!'},
   'driveNoBackup': {
-    'vi': 'Chưa có bản sao lưu nào trên Drive',
-    'en': 'No backup found on Drive'
+    'vi': 'Chưa có file sao lưu nào trên Drive của bạn',
+    'en': 'No backup file found on your Drive yet'
   },
   'driveSynced': {
-    'vi': 'Đồng bộ xong: {n} bản ghi cập nhật',
-    'en': 'Sync done: {n} records updated'
+    'vi': 'Đồng bộ xong ({n} bản ghi cập nhật)',
+    'en': 'Synced ({n} records updated)'
   },
   'driveError': {'vi': 'Lỗi Google Drive', 'en': 'Google Drive error'},
-  'driveSetupHint': {
+  'driveCanceled': {'vi': 'Đã hủy đăng nhập Google', 'en': 'Sign-in canceled'},
+  'driveSetupBtn': {
+    'vi': 'Hướng dẫn bật OAuth & lấy SHA-1',
+    'en': 'OAuth setup & SHA-1 guide'
+  },
+  'driveDesc': {
+    'vi': 'Sao lưu an toàn vào thư mục CaloSnap trên Google Drive cá nhân.',
+    'en': 'Safely sync your logs to a CaloSnap folder in your Google Drive.'
+  },
+  'driveSetupTitle': {
+    'vi': 'Cài đặt Google Drive OAuth (1 lần)',
+    'en': 'One-time Google Drive OAuth Setup'
+  },
+  'driveUnregisteredMsg': {
     'vi':
-        'Cần đăng ký OAuth Client (Android) trên Google Cloud với package & SHA-1 của app. Xem README.',
+        'Mã lỗi UNREGISTERED_ON_API_CONSOLE: Google Cloud chưa nhận diện Package & SHA-1 của bản APK này. Bạn chỉ cần đăng ký 1 lần theo 3 bước dưới đây (có thể tạo ngay trên Default Gemini Project có sẵn của bạn):',
     'en':
-        'Requires an Android OAuth client registered in Google Cloud with this app\'s package & SHA-1. See README.'
+        'UNREGISTERED_ON_API_CONSOLE: This APK\'s Package & SHA-1 are not registered in Google Cloud yet. Follow these 3 quick steps once:'
   },
-  'dangerZone': {'vi': 'Khác', 'en': 'Other'},
-  'clearData': {'vi': 'Xóa toàn bộ dữ liệu', 'en': 'Delete all data'},
+  'driveApiDisabledMsg': {
+    'vi':
+        'Google Drive API chưa được bật trên Google Cloud Project của bạn. Hãy bấm nút bên dưới để bật rồi thử lại.',
+    'en':
+        'Google Drive API is not enabled on your Google Cloud project yet. Enable it below and retry.'
+  },
+  'driveAccessDeniedMsg': {
+    'vi':
+        'Tài khoản bị từ chối quyền (403). Nếu OAuth Consent Screen đang ở chế độ Testing, hãy thêm Gmail của bạn vào mục Test Users.',
+    'en':
+        'Access denied (403). If your OAuth consent screen is in Testing mode, add your Gmail under Test Users.'
+  },
+  'driveStep1': {
+    'vi': '1. Bật Google Drive API trên Google Cloud Project của bạn',
+    'en': '1. Enable Google Drive API in your Google Cloud project'
+  },
+  'driveStep1Btn': {'vi': 'Mở trang bật Drive API', 'en': 'Open Drive API page'},
+  'driveStep2': {
+    'vi':
+        '2. Tạo OAuth Client ID loại ANDROID (bắt buộc chọn Android, không chọn Web) với đúng 2 thông số của máy này:',
+    'en':
+        '2. Create an ANDROID OAuth Client ID (choose Android, not Web) with these exact values:'
+  },
+  'driveStep2Btn': {
+    'vi': 'Mở trang tạo OAuth Client',
+    'en': 'Open Create OAuth Client'
+  },
+  'driveStep3': {
+    'vi':
+        '3. Nếu màn hình OAuth ở chế độ Testing, thêm Gmail của bạn vào Test Users (chờ ~1–2 phút sau khi lưu rồi bấm Kết nối lại):',
+    'en':
+        '3. If OAuth screen is in Testing mode, add your Gmail to Test Users (wait ~1–2 min after saving, then tap Connect):'
+  },
+  'driveStep3Btn': {'vi': 'Mở trang Test Users', 'en': 'Open Test Users'},
+  'packageNameLabel': {'vi': 'Package name', 'en': 'Package name'},
+  'sha1Label': {'vi': 'SHA-1 của bản APK đang cài', 'en': 'Installed APK SHA-1'},
+  'dangerZone': {'vi': 'Hệ thống', 'en': 'System'},
+  'clearData': {'vi': 'Xóa toàn bộ dữ liệu', 'en': 'Delete all local data'},
   'clearConfirm': {
-    'vi': 'Xóa toàn bộ nhật ký ăn uống và cân nặng? Không thể hoàn tác.',
-    'en': 'Delete all food and weight logs? This cannot be undone.'
+    'vi': 'Xóa toàn bộ nhật ký ăn uống và cân nặng trên máy này? Không thể hoàn tác.',
+    'en': 'Delete all food and weight logs on this device? This cannot be undone.'
   },
-  'about': {'vi': 'Giới thiệu', 'en': 'About'},
-  'confirm': {'vi': 'Xác nhận', 'en': 'Confirm'},
-  'working': {'vi': 'Đang xử lý...', 'en': 'Working...'},
+  'about': {'vi': 'Thông tin ứng dụng', 'en': 'About CaloSnap'},
 };
 
 extension L10nX on BuildContext {

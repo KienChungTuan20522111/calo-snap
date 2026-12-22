@@ -25,10 +25,17 @@ MealType defaultMealForNow() {
 }
 
 IconData mealIcon(MealType m) => switch (m) {
-      MealType.breakfast => Icons.free_breakfast_outlined,
-      MealType.lunch => Icons.lunch_dining_outlined,
-      MealType.dinner => Icons.dinner_dining_outlined,
-      MealType.snack => Icons.cookie_outlined,
+      MealType.breakfast => Icons.wb_twilight_rounded,
+      MealType.lunch => Icons.wb_sunny_rounded,
+      MealType.dinner => Icons.nights_stay_rounded,
+      MealType.snack => Icons.cookie_rounded,
+    };
+
+Color mealColor(MealType m) => switch (m) {
+      MealType.breakfast => const Color(0xFFF97316),
+      MealType.lunch => const Color(0xFF10B981),
+      MealType.dinner => const Color(0xFF6366F1),
+      MealType.snack => const Color(0xFFEC4899),
     };
 
 class TodayScreen extends StatefulWidget {
@@ -91,21 +98,47 @@ class _TodayScreenState extends State<TodayScreen> {
       imageQuality: 80,
     );
     if (x == null || !mounted) return;
-    // Copy into app storage so the photo stays with the diary entry.
-    final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'photos'));
+    final dir = Directory(
+      p.join((await getApplicationDocumentsDirectory()).path, 'photos'),
+    );
     await dir.create(recursive: true);
     final dest = p.join(dir.path, '${const Uuid().v4()}.jpg');
     await File(x.path).copy(dest);
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => AnalyzeScreen(imagePath: dest, day: _day, meal: meal),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AnalyzeScreen(
+          mode: AnalyzeMode.photo,
+          imagePath: dest,
+          day: _day,
+          meal: meal,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _describe([MealType? meal]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AnalyzeScreen(
+          mode: AnalyzeMode.describe,
+          day: _day,
+          meal: meal ?? defaultMealForNow(),
+        ),
+      ),
+    );
   }
 
   Future<void> _manual(MealType meal) async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => AnalyzeScreen(day: _day, meal: meal),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AnalyzeScreen(
+          mode: AnalyzeMode.manual,
+          day: _day,
+          meal: meal,
+        ),
+      ),
+    );
   }
 
   Future<void> _addRecent(MealType meal) async {
@@ -115,36 +148,108 @@ class _TodayScreenState extends State<TodayScreen> {
       context: context,
       showDragHandle: true,
       builder: (ctx) => recent.isEmpty
-          ? SizedBox(height: 160, child: Center(child: Text(ctx.t('noData'))))
+          ? SizedBox(height: 180, child: Center(child: Text(ctx.t('noData'))))
           : ListView(
               shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    ctx.t('recentFoods'),
+                    style: Theme.of(ctx)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
                 for (final r in recent)
-                  ListTile(
-                    leading: const Icon(Icons.history),
-                    title: Text(r.name),
-                    subtitle: Text('${fmt0(r.grams)} g • ${fmt0(r.calories)} kcal'),
-                    onTap: () => Navigator.pop(ctx, r),
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: IconBadge(
+                        icon: Icons.history_rounded,
+                        color: Theme.of(ctx).colorScheme.primary,
+                        size: 38,
+                      ),
+                      title: Text(
+                        r.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle:
+                          Text('${fmt0(r.grams)} g • ${fmt0(r.calories)} kcal'),
+                      trailing: const Icon(Icons.add_circle_outline_rounded),
+                      onTap: () => Navigator.pop(ctx, r),
+                    ),
                   ),
               ],
             ),
     );
     if (picked == null) return;
     final now = DateTime.now();
-    await AppDatabase.instance.upsertFood(FoodEntry(
-      id: const Uuid().v4(),
-      date: dayKey(_day),
-      time: now.millisecondsSinceEpoch,
-      meal: meal,
-      name: picked.name,
-      grams: picked.grams,
-      calories: picked.calories,
-      protein: picked.protein,
-      carbs: picked.carbs,
-      fat: picked.fat,
-      updatedAt: now.millisecondsSinceEpoch,
-    ));
+    await AppDatabase.instance.upsertFood(
+      FoodEntry(
+        id: const Uuid().v4(),
+        date: dayKey(_day),
+        time: now.millisecondsSinceEpoch,
+        meal: meal,
+        name: picked.name,
+        grams: picked.grams,
+        calories: picked.calories,
+        protein: picked.protein,
+        carbs: picked.carbs,
+        fat: picked.fat,
+        updatedAt: now.millisecondsSinceEpoch,
+      ),
+    );
     if (mounted) await context.read<AppState>().dataChanged();
+  }
+
+  void _showPhotoPicker([MealType? meal]) {
+    final m = meal ?? defaultMealForNow();
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.photo_camera_rounded,
+                  color: Color(0xFF10B981),
+                ),
+                title: Text(
+                  ctx.t('takePhoto'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(ctx.t('takePhotoSub')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _capture(ImageSource.camera, m);
+                },
+              ),
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.photo_library_rounded,
+                  color: Color(0xFF0EA5E9),
+                ),
+                title: Text(
+                  ctx.t('fromGallery'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _capture(ImageSource.gallery, m);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showAddSheet([MealType? meal]) {
@@ -153,48 +258,95 @@ class _TodayScreenState extends State<TodayScreen> {
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('${ctx.t('addFood')} • ${ctx.t(m.name)}',
-                  style: Theme.of(ctx).textTheme.titleMedium),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera),
-              title: Text(ctx.t('takePhoto')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _capture(ImageSource.camera, m);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: Text(ctx.t('fromGallery')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _capture(ImageSource.gallery, m);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: Text(ctx.t('recentFoods')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _addRecent(m);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_note),
-              title: Text(ctx.t('manualEntry')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _manual(m);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '${ctx.t('addFood')} • ${ctx.t(m.name)}',
+                  style: Theme.of(ctx)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.photo_camera_rounded,
+                  color: Color(0xFF10B981),
+                ),
+                title: Text(
+                  ctx.t('takePhoto'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(ctx.t('takePhotoSub')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _capture(ImageSource.camera, m);
+                },
+              ),
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.photo_library_rounded,
+                  color: Color(0xFF0EA5E9),
+                ),
+                title: Text(
+                  ctx.t('fromGallery'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _capture(ImageSource.gallery, m);
+                },
+              ),
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.auto_awesome_rounded,
+                  color: kAiViolet,
+                ),
+                title: Text(
+                  ctx.t('describeFood'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(ctx.t('describeFoodSub')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _describe(m);
+                },
+              ),
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.history_rounded,
+                  color: Color(0xFFF59E0B),
+                ),
+                title: Text(
+                  ctx.t('recentFoods'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _addRecent(m);
+                },
+              ),
+              ListTile(
+                leading: const IconBadge(
+                  icon: Icons.edit_note_rounded,
+                  color: Color(0xFF64748B),
+                ),
+                title: Text(
+                  ctx.t('manualEntry'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _manual(m);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -209,23 +361,29 @@ class _TodayScreenState extends State<TodayScreen> {
     await state.dataChanged();
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('$msg: ${e.name}'),
-        action: SnackBarAction(
-          label: undo,
-          onPressed: () async {
-            e.deleted = false;
-            e.updatedAt = DateTime.now().millisecondsSinceEpoch;
-            await AppDatabase.instance.upsertFood(e);
-            await state.dataChanged();
-          },
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          content: Text('$msg: ${e.name}'),
+          action: SnackBarAction(
+            label: undo,
+            onPressed: () async {
+              e.deleted = false;
+              e.updatedAt = DateTime.now().millisecondsSinceEpoch;
+              await AppDatabase.instance.upsertFood(e);
+              await state.dataChanged();
+            },
+          ),
         ),
-      ));
+      );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
     if (state.revision != _loadedRevision || _loadedDay != dayKey(_day)) {
       _loadedRevision = state.revision;
       _loadedDay = dayKey(_day);
@@ -241,82 +399,192 @@ class _TodayScreenState extends State<TodayScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(state.profile?.name.isNotEmpty == true
-            ? '${context.t('appName')} • ${state.profile!.name}'
-            : context.t('appName')),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                gradient: heroGradient(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.local_fire_department_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                state.profile?.name.isNotEmpty == true
+                    ? '${context.t('appName')} • ${state.profile!.name}'
+                    : context.t('appName'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Container(
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _shiftDay(-1),
+                    icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _pickDay,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(Icons.calendar_today_rounded,
+                              size: 14, color: cs.primary),
+                          const SizedBox(width: 5),
+                          Text(
+                            _dayLabel(context),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: isToday ? null : () => _shiftDay(1),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddSheet(),
-        icon: const Icon(Icons.photo_camera),
-        label: Text(context.t('addFood')),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(
+          context.t('addFood'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(onPressed: () => _shiftDay(-1), icon: const Icon(Icons.chevron_left)),
-                TextButton.icon(
-                  onPressed: _pickDay,
-                  icon: const Icon(Icons.calendar_today, size: 18),
-                  label: Text(_dayLabel(context)),
-                ),
-                IconButton(
-                    onPressed: isToday ? null : () => _shiftDay(1),
-                    icon: const Icon(Icons.chevron_right)),
-              ],
+            // Hero Gradient Dashboard Card
+            Container(
+              decoration: BoxDecoration(
+                gradient: heroGradient(context),
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.24),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _heroMetric(
+                    icon: Icons.restaurant_rounded,
+                    label: context.t('eaten'),
+                    value: fmt0(totals.calories),
+                  ),
+                  CalorieRing(eaten: totals.calories, goal: goal, onHero: true),
+                  _heroMetric(
+                    icon: Icons.flag_rounded,
+                    label: context.t('goal'),
+                    value: '$goal',
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
+            // 3 Vivid Macro Cards
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+                padding: const EdgeInsets.all(12),
+                child: Row(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        StatTile(
-                            label: context.t('eaten'),
-                            value: fmt0(totals.calories),
-                            icon: Icons.restaurant),
-                        CalorieRing(eaten: totals.calories, goal: goal),
-                        StatTile(
-                            label: context.t('goal'),
-                            value: '$goal',
-                            icon: Icons.flag_outlined),
-                      ],
+                    Expanded(
+                      child: MacroBar(
+                        label: context.t('protein'),
+                        value: totals.protein,
+                        goal: macros.protein,
+                        color: kProteinColor,
+                        icon: Icons.fitness_center_rounded,
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                            child: MacroBar(
-                                label: context.t('protein'),
-                                value: totals.protein,
-                                goal: macros.protein,
-                                color: kProteinColor)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: MacroBar(
-                                label: context.t('carbs'),
-                                value: totals.carbs,
-                                goal: macros.carbs,
-                                color: kCarbsColor)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: MacroBar(
-                                label: context.t('fat'),
-                                value: totals.fat,
-                                goal: macros.fat,
-                                color: kFatColor)),
-                      ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: MacroBar(
+                        label: context.t('carbs'),
+                        value: totals.carbs,
+                        goal: macros.carbs,
+                        color: kCarbsColor,
+                        icon: Icons.grain_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: MacroBar(
+                        label: context.t('fat'),
+                        value: totals.fat,
+                        goal: macros.fat,
+                        color: kFatColor,
+                        icon: Icons.water_drop_rounded,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            // Dual Quick-AI Action Bar: Photo AI + Describe Food AI
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickAiButton(
+                    gradient: heroGradient(context),
+                    icon: Icons.photo_camera_rounded,
+                    title: context.t('takePhoto'),
+                    subtitle: context.t('takePhotoSub'),
+                    onTap: () => _showPhotoPicker(),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickAiButton(
+                    gradient: kAiGradient,
+                    icon: Icons.auto_awesome_rounded,
+                    title: context.t('describeFood'),
+                    subtitle: context.t('describeFoodSub'),
+                    onTap: () => _describe(),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
             for (final meal in MealType.values) _mealSection(context, meal),
           ],
         ),
@@ -324,24 +592,100 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  Widget _heroMetric({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: Colors.white, size: 18),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.82),
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _mealSection(BuildContext context, MealType meal) {
+    final cs = Theme.of(context).colorScheme;
+    final accent = mealColor(meal);
     final items = _entries.where((e) => e.meal == meal).toList();
     final kcal = items.fold<double>(0, (s, e) => s + e.calories);
+
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Card(
         child: Column(
           children: [
-            ListTile(
-              leading: Icon(mealIcon(meal)),
-              title: Text(context.t(meal.name),
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${fmt0(kcal)} kcal'),
-              trailing: IconButton.filledTonal(
-                onPressed: () => _showAddSheet(meal),
-                icon: const Icon(Icons.add),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
+              child: Row(
+                children: [
+                  IconBadge(icon: mealIcon(meal), color: accent, size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.t(meal.name),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${fmt0(kcal)} kcal',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: kcal > 0 ? accent : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    onPressed: () => _showAddSheet(meal),
+                    style: IconButton.styleFrom(
+                      backgroundColor: accent.withValues(alpha: 0.14),
+                      foregroundColor: accent,
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
               ),
             ),
+            if (items.isNotEmpty)
+              Divider(
+                height: 1,
+                color: cs.outlineVariant.withValues(alpha: 0.3),
+              ),
             for (final e in items)
               Dismissible(
                 key: ValueKey(e.id),
@@ -349,33 +693,118 @@ class _TodayScreenState extends State<TodayScreen> {
                 background: Container(
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 24),
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: const Icon(Icons.delete_outline),
+                  decoration: BoxDecoration(
+                    color: cs.errorContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(Icons.delete_outline_rounded,
+                      color: cs.onErrorContainer),
                 ),
                 onDismissed: (_) => _delete(e),
-                child: ListTile(
-                  leading: _thumb(e),
-                  title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                      '${fmt0(e.grams)} g • ${context.t('protein')} ${fmt0(e.protein)} • ${context.t('carbs')} ${fmt0(e.carbs)} • ${context.t('fat')} ${fmt0(e.fat)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  trailing: Text('${fmt0(e.calories)}\nkcal',
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
                   onTap: () async {
                     final changed = await showFoodEntryEditor(context, e);
                     if (changed == true && context.mounted) {
                       await context.read<AppState>().dataChanged();
                     }
                   },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                    child: Row(
+                      children: [
+                        _thumb(e, accent),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                e.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Wrap(
+                                spacing: 5,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    '${fmt0(e.grams)}g',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  MacroPill(
+                                    text: 'P ${fmt0(e.protein)}',
+                                    color: kProteinColor,
+                                  ),
+                                  MacroPill(
+                                    text: 'C ${fmt0(e.carbs)}',
+                                    color: kCarbsColor,
+                                  ),
+                                  MacroPill(
+                                    text: 'F ${fmt0(e.fat)}',
+                                    color: kFatColor,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerHighest
+                                .withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                fmt0(e.calories),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              Text(
+                                'kcal',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             if (items.isEmpty)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(context.t('noFood'),
-                    style: Theme.of(context).textTheme.bodySmall),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    context.t('noFood'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -383,17 +812,116 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  Widget _thumb(FoodEntry e) {
+  Widget _thumb(FoodEntry e, Color accent) {
     if (e.imagePath != null && File(e.imagePath!).existsSync()) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.file(File(e.imagePath!), width: 44, height: 44, fit: BoxFit.cover,
-            cacheWidth: 132),
+        borderRadius: BorderRadius.circular(14),
+        child: Image.file(
+          File(e.imagePath!),
+          width: 48,
+          height: 48,
+          fit: BoxFit.cover,
+          cacheWidth: 144,
+        ),
       );
     }
-    return CircleAvatar(
-      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-      child: Text(e.name.isEmpty ? '?' : e.name.characters.first.toUpperCase()),
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        e.name.isEmpty ? '?' : e.name.characters.first.toUpperCase(),
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 18,
+          color: accent,
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickAiButton extends StatelessWidget {
+  final LinearGradient gradient;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _QuickAiButton({
+    required this.gradient,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Ink(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: gradient,
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: gradient.colors.first.withValues(alpha: 0.22),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
