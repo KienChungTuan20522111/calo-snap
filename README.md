@@ -1,5 +1,7 @@
 # CaloSnap v1.2 – App quản lý Calo & Cân nặng bằng AI (Android / Flutter)
 
+📥 **Tải nhanh APK cài đặt cho Android (`v1.2.0`, ~20 MB):** [**CaloSnap-v1.2-arm64.apk**](https://github.com/KienChungTuan20522111/calo-snap/raw/main/releases/CaloSnap-v1.2-arm64.apk)
+
 Ứng dụng Android viết bằng **Flutter** giúp **chụp ảnh nhanh (kèm Widget màn hình chính)** hoặc **mô tả bữa ăn bằng lời** để tính calo & dinh dưỡng (Đạm / Tinh bột / Chất béo) qua **Google Gemini API**, theo dõi nhật ký ăn uống, biểu đồ cân nặng & calo theo tuần/tháng, lưu cục bộ bằng **SQLite**, xuất/nhập file JSON và đồng bộ 2 chiều với **Google Drive**.
 
 ## Điểm mới trên v1.2
