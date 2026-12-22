@@ -1,6 +1,15 @@
-# CaloSnap v1.1 – App quản lý Calo & Cân nặng bằng AI (Android / Flutter)
+# CaloSnap v1.2 – App quản lý Calo & Cân nặng bằng AI (Android / Flutter)
 
-Ứng dụng Android viết bằng **Flutter** giúp **chụp ảnh** hoặc **mô tả bữa ăn bằng lời** để tính calo & dinh dưỡng (Đạm / Tinh bột / Chất béo) qua **Google Gemini API**, theo dõi nhật ký ăn uống, biểu đồ cân nặng & calo theo tuần/tháng, lưu cục bộ bằng **SQLite**, xuất/nhập file JSON và đồng bộ 2 chiều với **Google Drive**.
+Ứng dụng Android viết bằng **Flutter** giúp **chụp ảnh nhanh (kèm Widget màn hình chính)** hoặc **mô tả bữa ăn bằng lời** để tính calo & dinh dưỡng (Đạm / Tinh bột / Chất béo) qua **Google Gemini API**, theo dõi nhật ký ăn uống, biểu đồ cân nặng & calo theo tuần/tháng, lưu cục bộ bằng **SQLite**, xuất/nhập file JSON và đồng bộ 2 chiều với **Google Drive**.
+
+## Điểm mới trên v1.2
+- **📲 Tiện ích màn hình chính (Android Home Screen Widget):**
+  - Hiển thị trực tiếp calo **Còn lại / Đã nạp / Mục tiêu**, thanh tiến độ và chỉ số **Đạm • Bột • Béo** ngay ngoài màn hình chính (tự động đồng bộ mỗi khi thêm/sửa món và tự reset sang ngày mới).
+  - Tích hợp 2 nút thao tác nhanh trên Widget: **`📸 Chụp nhanh`** (bật thẳng Camera ngay lập tức) và **`✨ Mô tả AI`** (mở thẳng ô nhập mô tả).
+  - Hỗ trợ nút **Ghim Widget ra màn hình chính** 1 chạm trong *Cài đặt*.
+- **⚡ Chụp nhanh & Xác nhận nhanh 1 chạm (Quick Snap & Quick Confirm):**
+  - Bấm **Chụp nhanh** mở thẳng Camera (bỏ qua menu trung gian).
+  - Sau khi Gemini AI nhận diện xong, hiện ngay **Thẻ Xác nhận nhanh** gọn gàng: nút tăng/giảm khẩu phần nhanh `-25% / +25%` cho từng món, nút lớn **`⚡ Xác nhận lưu`** 1 chạm, nút **`📸 Lưu & chụp tiếp`** để chụp liên hoàn nhiều món, và tùy chọn **Tự động xác nhận sau 5 giây** (chạm bất kỳ đâu sẽ tạm dừng đếm ngược).
 
 ## Điểm mới trên v1.1
 - **✨ Mô tả món ăn bằng AI:** Nút chuyên biệt ngay màn hình chính — chỉ cần gõ tự nhiên như *"1 tô phở bò tái nạm tô lớn, thêm 1 quẩy và 1 ly cà phê sữa đá ít đường"*, Gemini AI tự tách từng món, tính khối lượng (g), calo và Đạm/Tinh bột/Béo kèm các mẫu gợi ý nhanh.

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
+import '../services/widget_service.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'today_screen.dart';
@@ -15,15 +18,45 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final GlobalKey<TodayScreenState> _todayKey = GlobalKey<TodayScreenState>();
+  StreamSubscription<String>? _widgetSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetService.instance.initListener();
+    _widgetSub = WidgetService.instance.actions.listen(_handleWidgetAction);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final initial = await WidgetService.instance.consumeInitialAction();
+      if (initial != null && mounted) {
+        _handleWidgetAction(initial);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _widgetSub?.cancel();
+    super.dispose();
+  }
+
+  void _handleWidgetAction(String action) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _index = 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _todayKey.currentState?.triggerWidgetAction(action);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const pages = [
-      TodayScreen(),
-      WeightScreen(),
-      StatsScreen(),
-      SettingsScreen(),
+    final pages = [
+      TodayScreen(key: _todayKey),
+      const WeightScreen(),
+      const StatsScreen(),
+      const SettingsScreen(),
     ];
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),

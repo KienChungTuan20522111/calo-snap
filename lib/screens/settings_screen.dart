@@ -16,6 +16,7 @@ import '../l10n.dart';
 import '../services/backup_service.dart';
 import '../services/drive_service.dart';
 import '../services/gemini_service.dart';
+import '../services/widget_service.dart';
 import '../state.dart';
 import '../widgets/common.dart';
 import 'profile_screen.dart';
@@ -679,6 +680,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
 
+            SectionTitle(context.t('widgetSection')),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const IconBadge(
+                      icon: Icons.widgets_rounded,
+                      color: Color(0xFF10B981),
+                      size: 40,
+                    ),
+                    title: Text(
+                      context.t('pinWidget'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(context.t('pinWidgetSub')),
+                    trailing: const Icon(Icons.add_to_home_screen_rounded),
+                    onTap: () async {
+                      await WidgetService.instance.syncToday(state);
+                      final ok = await WidgetService.instance.pinToHomeScreen();
+                      if (!context.mounted) return;
+                      showSnack(
+                        context,
+                        context.tRead(
+                          ok ? 'pinWidgetRequested' : 'pinWidgetUnsupported',
+                        ),
+                      );
+                    },
+                  ),
+                  SwitchListTile(
+                    secondary: const IconBadge(
+                      icon: Icons.bolt_rounded,
+                      color: Color(0xFFF59E0B),
+                      size: 40,
+                    ),
+                    value: state.quickAutoSave,
+                    onChanged: (v) => state.setQuickAutoSave(v),
+                    title: Text(
+                      context.t('quickAutoSaveTitle'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(context.t('quickAutoSaveSub')),
+                  ),
+                ],
+              ),
+            ),
+
             SectionTitle(context.t('aiSettings')),
             Card(
               child: Column(
@@ -993,11 +1040,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context.t('about'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: const Text('CaloSnap v1.1.0'),
+                    subtitle: const Text('CaloSnap v1.2.0'),
                     onTap: () => showAboutDialog(
                       context: context,
                       applicationName: 'CaloSnap',
-                      applicationVersion: '1.1.0',
+                      applicationVersion: '1.2.0',
                       applicationLegalese:
                           'AI Calorie & Weight Tracker powered by Google Gemini.',
                     ),

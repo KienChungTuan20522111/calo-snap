@@ -42,14 +42,28 @@ class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
   @override
-  State<TodayScreen> createState() => _TodayScreenState();
+  State<TodayScreen> createState() => TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen> {
+class TodayScreenState extends State<TodayScreen> {
   DateTime _day = DateTime.now();
   List<FoodEntry> _entries = [];
   int _loadedRevision = -1;
   String _loadedDay = '';
+  bool _capturing = false;
+
+  /// Invoked when the user taps a button on the Android Home Screen Widget.
+  Future<void> triggerWidgetAction(String action) async {
+    setState(() => _day = DateTime.now());
+    await _load();
+    if (!mounted) return;
+    final meal = defaultMealForNow();
+    if (action == 'quick_snap') {
+      await _capture(ImageSource.camera, meal, quickMode: true);
+    } else if (action == 'quick_describe') {
+      await _describe(meal, true);
+    }
+  }
 
   Future<void> _load() async {
     final key = dayKey(_day);
@@ -89,48 +103,68 @@ class _TodayScreenState extends State<TodayScreen> {
     return DateFormat.MMMEd(context.read<AppState>().languageCode).format(_day);
   }
 
-  Future<void> _capture(ImageSource source, MealType meal) async {
-    final picker = ImagePicker();
-    final XFile? x = await picker.pickImage(
-      source: source,
-      maxWidth: 1280,
-      maxHeight: 1280,
-      imageQuality: 80,
-    );
-    if (x == null || !mounted) return;
-    final dir = Directory(
-      p.join((await getApplicationDocumentsDirectory()).path, 'photos'),
-    );
-    await dir.create(recursive: true);
-    final dest = p.join(dir.path, '${const Uuid().v4()}.jpg');
-    await File(x.path).copy(dest);
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AnalyzeScreen(
-          mode: AnalyzeMode.photo,
-          imagePath: dest,
-          day: _day,
-          meal: meal,
+  Future<void> _capture(
+    ImageSource source,
+    MealType meal, {
+    bool quickMode = true,
+  }) async {
+    if (_capturing) return;
+    _capturing = true;
+    AnalyzeOutcome? outcome;
+    try {
+      final picker = ImagePicker();
+      final XFile? x = await picker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 80,
+      );
+      if (x == null || !mounted) return;
+      final dir = Directory(
+        p.join((await getApplicationDocumentsDirectory()).path, 'photos'),
+      );
+      await dir.create(recursive: true);
+      final dest = p.join(dir.path, '${const Uuid().v4()}.jpg');
+      await File(x.path).copy(dest);
+      if (!mounted) return;
+      outcome = await Navigator.of(context).push<AnalyzeOutcome>(
+        MaterialPageRoute(
+          builder: (_) => AnalyzeScreen(
+            mode: AnalyzeMode.photo,
+            quickMode: quickMode,
+            imagePath: dest,
+            day: _day,
+            meal: meal,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _capturing = false;
+    }
+    if (outcome == AnalyzeOutcome.savedAndSnapNext && mounted) {
+      await _capture(ImageSource.camera, meal, quickMode: true);
+    }
   }
 
-  Future<void> _describe([MealType? meal]) async {
-    await Navigator.of(context).push(
+  Future<void> _describe([MealType? meal, bool quickMode = true]) async {
+    final m = meal ?? defaultMealForNow();
+    final outcome = await Navigator.of(context).push<AnalyzeOutcome>(
       MaterialPageRoute(
         builder: (_) => AnalyzeScreen(
           mode: AnalyzeMode.describe,
+          quickMode: quickMode,
           day: _day,
-          meal: meal ?? defaultMealForNow(),
+          meal: m,
         ),
       ),
     );
+    if (outcome == AnalyzeOutcome.savedAndSnapNext && mounted) {
+      await _capture(ImageSource.camera, m, quickMode: true);
+    }
   }
 
   Future<void> _manual(MealType meal) async {
-    await Navigator.of(context).push(
+    await Navigator.of(context).push<AnalyzeOutcome>(
       MaterialPageRoute(
         builder: (_) => AnalyzeScreen(
           mode: AnalyzeMode.manual,
@@ -205,53 +239,6 @@ class _TodayScreenState extends State<TodayScreen> {
     if (mounted) await context.read<AppState>().dataChanged();
   }
 
-  void _showPhotoPicker([MealType? meal]) {
-    final m = meal ?? defaultMealForNow();
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const IconBadge(
-                  icon: Icons.photo_camera_rounded,
-                  color: Color(0xFF10B981),
-                ),
-                title: Text(
-                  ctx.t('takePhoto'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(ctx.t('takePhotoSub')),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _capture(ImageSource.camera, m);
-                },
-              ),
-              ListTile(
-                leading: const IconBadge(
-                  icon: Icons.photo_library_rounded,
-                  color: Color(0xFF0EA5E9),
-                ),
-                title: Text(
-                  ctx.t('fromGallery'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _capture(ImageSource.gallery, m);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _showAddSheet([MealType? meal]) {
     final m = meal ?? defaultMealForNow();
     showModalBottomSheet(
@@ -275,17 +262,17 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
               ListTile(
                 leading: const IconBadge(
-                  icon: Icons.photo_camera_rounded,
+                  icon: Icons.flash_on_rounded,
                   color: Color(0xFF10B981),
                 ),
                 title: Text(
-                  ctx.t('takePhoto'),
+                  ctx.t('quickSnap'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text(ctx.t('takePhotoSub')),
+                subtitle: Text(ctx.t('quickSnapSub')),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _capture(ImageSource.camera, m);
+                  _capture(ImageSource.camera, m, quickMode: true);
                 },
               ),
               ListTile(
@@ -299,7 +286,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _capture(ImageSource.gallery, m);
+                  _capture(ImageSource.gallery, m, quickMode: true);
                 },
               ),
               ListTile(
@@ -314,7 +301,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 subtitle: Text(ctx.t('describeFoodSub')),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _describe(m);
+                  _describe(m, true);
                 },
               ),
               ListTile(
@@ -446,11 +433,16 @@ class _TodayScreenState extends State<TodayScreen> {
                     onTap: _pickDay,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 6),
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
                       child: Row(
                         children: [
-                          Icon(Icons.calendar_today_rounded,
-                              size: 14, color: cs.primary),
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 14,
+                            color: cs.primary,
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             _dayLabel(context),
@@ -476,10 +468,11 @@ class _TodayScreenState extends State<TodayScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddSheet(),
-        icon: const Icon(Icons.add_rounded),
+        onPressed: () =>
+            _capture(ImageSource.camera, defaultMealForNow(), quickMode: true),
+        icon: const Icon(Icons.photo_camera_rounded),
         label: Text(
-          context.t('addFood'),
+          context.t('quickSnap'),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
@@ -560,26 +553,63 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            // Dual Quick-AI Action Bar: Photo AI + Describe Food AI
+            // Direct 1-Tap Quick Action Bar: Instant Camera + Gallery pill + Describe AI
             Row(
               children: [
                 Expanded(
+                  flex: 6,
                   child: _QuickAiButton(
                     gradient: heroGradient(context),
                     icon: Icons.photo_camera_rounded,
-                    title: context.t('takePhoto'),
-                    subtitle: context.t('takePhotoSub'),
-                    onTap: () => _showPhotoPicker(),
+                    title: context.t('quickSnap'),
+                    subtitle: context.t('quickSnapSub'),
+                    onTap: () => _capture(
+                      ImageSource.camera,
+                      defaultMealForNow(),
+                      quickMode: true,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: context.t('fromGallery'),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => _capture(
+                        ImageSource.gallery,
+                        defaultMealForNow(),
+                        quickMode: true,
+                      ),
+                      child: Ink(
+                        width: 52,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest
+                              .withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: cs.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.photo_library_rounded,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
+                  flex: 5,
                   child: _QuickAiButton(
                     gradient: kAiGradient,
                     icon: Icons.auto_awesome_rounded,
                     title: context.t('describeFood'),
                     subtitle: context.t('describeFoodSub'),
-                    onTap: () => _describe(),
+                    onTap: () => _describe(null, true),
                   ),
                 ),
               ],
@@ -670,6 +700,12 @@ class _TodayScreenState extends State<TodayScreen> {
                       ],
                     ),
                   ),
+                  IconButton(
+                    tooltip: context.t('quickSnap'),
+                    onPressed: () =>
+                        _capture(ImageSource.camera, meal, quickMode: true),
+                    icon: Icon(Icons.photo_camera_outlined, color: accent),
+                  ),
                   IconButton.filledTonal(
                     onPressed: () => _showAddSheet(meal),
                     style: IconButton.styleFrom(
@@ -697,8 +733,10 @@ class _TodayScreenState extends State<TodayScreen> {
                     color: cs.errorContainer,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(Icons.delete_outline_rounded,
-                      color: cs.onErrorContainer),
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    color: cs.onErrorContainer,
+                  ),
                 ),
                 onDismissed: (_) => _delete(e),
                 child: InkWell(
@@ -762,7 +800,9 @@ class _TodayScreenState extends State<TodayScreen> {
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: cs.surfaceContainerHighest
                                 .withValues(alpha: 0.55),
@@ -868,7 +908,8 @@ class _QuickAiButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(22),
         child: Ink(
-          padding: const EdgeInsets.all(14),
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             gradient: gradient,
             borderRadius: BorderRadius.circular(22),
@@ -883,16 +924,17 @@ class _QuickAiButton extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: Colors.white, size: 22),
+                child: Icon(icon, color: Colors.white, size: 20),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -902,17 +944,17 @@ class _QuickAiButton extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
-                        fontSize: 14,
+                        fontSize: 13.5,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11,
+                        fontSize: 10.5,
                       ),
                     ),
                   ],

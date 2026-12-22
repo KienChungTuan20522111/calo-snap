@@ -332,6 +332,40 @@ const Map<String, Map<String, String>> _strings = {
     'en': 'Delete all food and weight logs on this device? This cannot be undone.'
   },
   'about': {'vi': 'Thông tin ứng dụng', 'en': 'About CaloSnap'},
+  // v1.2 Widget & Quick Snap / Quick Confirm
+  'quickSnap': {'vi': 'Chụp nhanh', 'en': 'Quick snap'},
+  'quickSnapSub': {'vi': 'Mở camera & xác nhận 1 chạm', 'en': 'Instant camera & 1-tap save'},
+  'quickConfirmTitle': {'vi': 'Xác nhận nhanh', 'en': 'Quick confirm'},
+  'quickConfirmBtn': {'vi': 'Xác nhận lưu • {kcal} kcal', 'en': 'Confirm & save • {kcal} kcal'},
+  'saveAndSnapNext': {'vi': 'Lưu & chụp tiếp', 'en': 'Save & snap next'},
+  'editDetails': {'vi': 'Chỉnh chi tiết từng món', 'en': 'Edit item details'},
+  'hideDetails': {'vi': 'Thu gọn chi tiết', 'en': 'Hide details'},
+  'autoSaveCountdown': {
+    'vi': 'Tự động lưu sau {s}s — chạm để dừng',
+    'en': 'Auto-saving in {s}s — tap to pause'
+  },
+  'quickAutoSaveTitle': {
+    'vi': 'Tự động xác nhận sau 5 giây khi Chụp nhanh',
+    'en': '5s auto-confirm on Quick Snap'
+  },
+  'quickAutoSaveSub': {
+    'vi': 'Tự lưu kết quả AI sau 5 giây nếu bạn không chạm chỉnh sửa',
+    'en': 'Automatically saves AI result after 5s unless you tap to edit'
+  },
+  'widgetSection': {'vi': 'Tiện ích màn hình chính (Widget)', 'en': 'Home Screen Widget'},
+  'pinWidget': {'vi': 'Ghim Widget ra màn hình chính', 'en': 'Pin Widget to Home Screen'},
+  'pinWidgetSub': {
+    'vi': 'Xem calo còn lại và bấm Chụp nhanh / Mô tả AI ngay ngoài màn hình chính',
+    'en': 'Track remaining calories and launch Quick Snap from your Home Screen'
+  },
+  'pinWidgetUnsupported': {
+    'vi': 'Trình khởi chạy này chưa hỗ trợ ghim tự động. Hãy nhấn giữ màn hình chính → Widget → chọn CaloSnap.',
+    'en': 'Launcher does not support auto-pin. Long-press your Home Screen → Widgets → CaloSnap.'
+  },
+  'pinWidgetRequested': {
+    'vi': 'Đã gửi yêu cầu ghim Widget ra màn hình chính!',
+    'en': 'Widget pin request sent to launcher!'
+  },
 };
 
 extension L10nX on BuildContext {

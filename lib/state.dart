@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'db.dart';
 import 'models.dart';
+import 'services/widget_service.dart';
 import 'utils/nutrition.dart';
 
 /// Default Gemini model (multimodal, fast & cheap). Can be changed in Settings.
@@ -19,6 +20,7 @@ class AppState extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   String geminiApiKey = '';
   String geminiModel = kDefaultGeminiModel;
+  bool quickAutoSave = false;
   UserProfile? profile;
   double? latestWeight;
   String? driveEmail;
@@ -44,11 +46,13 @@ class AppState extends ChangeNotifier {
     themeMode = ThemeMode.values[_prefs.getInt('theme') ?? 0];
     geminiApiKey = _prefs.getString('geminiKey') ?? '';
     geminiModel = _prefs.getString('geminiModel') ?? kDefaultGeminiModel;
+    quickAutoSave = _prefs.getBool('quickAutoSave') ?? false;
     driveEmail = _prefs.getString('driveEmail');
     lastDriveSync = _prefs.getInt('lastDriveSync');
     final p = _prefs.getString('profile');
     if (p != null) profile = UserProfile.fromJson(jsonDecode(p));
     latestWeight = (await AppDatabase.instance.latestWeight())?.weightKg;
+    await WidgetService.instance.syncToday(this);
   }
 
   String _systemLang() {
@@ -60,11 +64,18 @@ class AppState extends ChangeNotifier {
     languageCode = code;
     await _prefs.setString('lang', code);
     notifyListeners();
+    await WidgetService.instance.syncToday(this);
   }
 
   Future<void> setTheme(ThemeMode m) async {
     themeMode = m;
     await _prefs.setInt('theme', m.index);
+    notifyListeners();
+  }
+
+  Future<void> setQuickAutoSave(bool v) async {
+    quickAutoSave = v;
+    await _prefs.setBool('quickAutoSave', v);
     notifyListeners();
   }
 
@@ -81,6 +92,7 @@ class AppState extends ChangeNotifier {
     profile = p;
     await _prefs.setString('profile', jsonEncode(p.toJson()));
     notifyListeners();
+    await WidgetService.instance.syncToday(this);
   }
 
   Future<void> setDriveInfo({String? email, int? lastSync}) async {
@@ -102,5 +114,6 @@ class AppState extends ChangeNotifier {
     latestWeight = (await AppDatabase.instance.latestWeight())?.weightKg;
     revision++;
     notifyListeners();
+    await WidgetService.instance.syncToday(this);
   }
 }
