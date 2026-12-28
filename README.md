@@ -1,8 +1,20 @@
-# CaloSnap v1.2 – App quản lý Calo & Cân nặng bằng AI (Android / Flutter)
+# CaloSnap v1.3 – App quản lý Calo, Vi chất & Gợi ý ăn uống bằng AI (Android / Flutter)
 
-📥 **Tải nhanh APK cài đặt cho Android (`v1.2.0`, ~20 MB):** [**CaloSnap-v1.2-arm64.apk**](https://github.com/KienChungTuan20522111/calo-snap/raw/main/releases/CaloSnap-v1.2-arm64.apk)
+📥 **Tải nhanh APK cài đặt cho Android (`v1.3.0`, ~20 MB):** [**CaloSnap-v1.3-arm64.apk**](https://github.com/KienChungTuan20522111/calo-snap/raw/main/releases/CaloSnap-v1.3-arm64.apk)
 
-Ứng dụng Android viết bằng **Flutter** giúp **chụp ảnh nhanh (kèm Widget màn hình chính)** hoặc **mô tả bữa ăn bằng lời** để tính calo & dinh dưỡng (Đạm / Tinh bột / Chất béo) qua **Google Gemini API**, theo dõi nhật ký ăn uống, biểu đồ cân nặng & calo theo tuần/tháng, lưu cục bộ bằng **SQLite**, xuất/nhập file JSON và đồng bộ 2 chiều với **Google Drive**.
+Ứng dụng Android viết bằng **Flutter** giúp **chụp ảnh nhanh (kèm Widget màn hình chính)** hoặc **mô tả bữa ăn bằng lời** để tính calo, **3 nhóm Macro (Đạm / Tinh bột / Béo)** cùng **15 chỉ số Macro mở rộng & Vi chất quan trọng (Chất xơ, Omega-3, Đường, Béo bão hòa, Cholesterol, Natri, Kali, Canxi, Sắt, Magie, Kẽm, Vitamin A/C/D/B12)** qua **Google Gemini API**, kèm **gợi ý món ăn bù dưỡng chất** theo mức tiêu thụ hiện tại, biểu đồ cân nặng & calo, lưu cục bộ **SQLite**, xuất/nhập JSON và đồng bộ 2 chiều với **Google Drive**.
+
+## Điểm mới trên v1.3
+- **🥗 Đo lường 15 chỉ số Macro mở rộng & Vi chất quan trọng (Micronutrients):**
+  - Tự động ước tính và tổng hợp theo từng món ăn (cả khi chụp ảnh AI, mô tả món ăn hoặc chỉnh sửa chi tiết):
+    - *Đa lượng mở rộng & Giới hạn:* **Chất xơ (Fiber)**, **Omega-3**, **Đường (Sugar)**, **Béo bão hòa (Saturated Fat)**, **Cholesterol**.
+    - *Khoáng chất & Điện giải:* **Natri / Muối (Sodium)**, **Kali (Potassium)**, **Canxi (Calcium)**, **Sắt (Iron)**, **Magie (Magnesium)**, **Kẽm (Zinc)**.
+    - *Vitamin thiết yếu:* **Vitamin A**, **Vitamin C**, **Vitamin D**, **Vitamin B12**.
+  - Tự động tính ngưỡng mục tiêu khuyến nghị (RDA theo giới tính, độ tuổi, mức calo) và giới hạn trần an toàn theo WHO, chấm **Điểm cân bằng dinh dưỡng (0–100)** cho **Hôm nay** và **Trung bình 7 ngày**.
+- **🍲 Gợi ý chế độ ăn dựa vào mức tiêu thụ hiện tại ("Ăn gì để bù chất gì?"):**
+  - Tự động phát hiện các dưỡng chất đang thiếu (Đạm, Chất xơ, Sắt, Canxi, Vitamin C/D...) và gợi ý ngay **các món ăn quen thuộc của người Việt** khớp ngân sách calo còn lại (kèm nút **`+ Ghi món`** 1 chạm vào nhật ký).
+  - Cảnh báo sớm khi **Natri (muối), Đường, Béo bão hòa hoặc Cholesterol** sắp chạm hoặc vượt ngưỡng kèm mẹo điều chỉnh bữa tiếp theo.
+  - Tích hợp nút **`✨ AI gợi ý thực đơn bù dưỡng chất`**: Gemini thiết kế riêng 3 món Việt phù hợp lượng calo còn lại, bù đúng vi chất thiếu và tránh các chỉ số đang vượt ngưỡng.
 
 ## Điểm mới trên v1.2
 - **📲 Tiện ích màn hình chính (Android Home Screen Widget):**

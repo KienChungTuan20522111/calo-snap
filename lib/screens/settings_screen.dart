@@ -1040,11 +1040,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context.t('about'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: const Text('CaloSnap v1.2.0'),
+                    subtitle: const Text('CaloSnap v1.3.0'),
                     onTap: () => showAboutDialog(
                       context: context,
                       applicationName: 'CaloSnap',
-                      applicationVersion: '1.2.0',
+                      applicationVersion: '1.3.0',
                       applicationLegalese:
                           'AI Calorie & Weight Tracker powered by Google Gemini.',
                     ),

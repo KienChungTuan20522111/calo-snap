@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:intl/intl.dart';
 
 enum MealType { breakfast, lunch, dinner, snack }
@@ -16,6 +18,28 @@ DateTime parseDay(String s) => dayFormat.parse(s);
 
 double _d(dynamic v) => v == null ? 0 : (v as num).toDouble();
 
+Map<String, double> _decodeMicros(dynamic raw) {
+  if (raw == null) return {};
+  Map? m;
+  if (raw is Map) {
+    m = raw;
+  } else if (raw is String && raw.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) m = decoded;
+    } catch (_) {}
+  }
+  if (m == null) return {};
+  final out = <String, double>{};
+  m.forEach((k, v) {
+    final val = v is num
+        ? v.toDouble()
+        : (v is String ? double.tryParse(v) ?? 0 : 0.0);
+    if (val > 0) out[k.toString()] = val;
+  });
+  return out;
+}
+
 /// A single food item eaten (one row in the diary).
 class FoodEntry {
   final String id;
@@ -28,6 +52,11 @@ class FoodEntry {
   double protein;
   double carbs;
   double fat;
+
+  /// Extended macro & micronutrient amounts for this portion (fiber, sugar,
+  /// satFat, cholesterol, omega3, sodium, potassium, calcium, iron, magnesium,
+  /// zinc, vitA, vitC, vitD, vitB12).
+  Map<String, double> micros;
   String? imagePath;
   String? note;
   int updatedAt;
@@ -44,11 +73,14 @@ class FoodEntry {
     this.protein = 0,
     this.carbs = 0,
     this.fat = 0,
+    Map<String, double>? micros,
     this.imagePath,
     this.note,
     required this.updatedAt,
     this.deleted = false,
-  });
+  }) : micros = micros != null ? Map<String, double>.from(micros) : {};
+
+  double micro(String key) => micros[key] ?? 0;
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -61,14 +93,18 @@ class FoodEntry {
         'protein': protein,
         'carbs': carbs,
         'fat': fat,
+        'micros': micros.isEmpty ? null : jsonEncode(micros),
         'imagePath': imagePath,
         'note': note,
         'updatedAt': updatedAt,
         'deleted': deleted ? 1 : 0,
       };
 
-  /// Export map (no local image path; it is device specific).
-  Map<String, dynamic> toJson() => toMap()..remove('imagePath');
+  /// Export map (no local image path; micros exported as structured map).
+  Map<String, dynamic> toJson() => {
+        ...(toMap()..remove('imagePath')),
+        'micros': micros,
+      };
 
   factory FoodEntry.fromMap(Map<String, dynamic> m) => FoodEntry(
         id: m['id'] as String,
@@ -82,6 +118,7 @@ class FoodEntry {
         protein: _d(m['protein']),
         carbs: _d(m['carbs']),
         fat: _d(m['fat']),
+        micros: _decodeMicros(m['micros']),
         imagePath: m['imagePath'] as String?,
         note: m['note'] as String?,
         updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
@@ -202,14 +239,41 @@ class UserProfile {
   UserProfile copy() => UserProfile.fromJson(toJson());
 }
 
-/// Daily totals helper.
+/// Daily totals helper (macros + micronutrients).
 class Totals {
   double calories = 0, protein = 0, carbs = 0, fat = 0;
+  final Map<String, double> micros = {};
+
+  double micro(String key) => micros[key] ?? 0;
 
   void add(FoodEntry e) {
     calories += e.calories;
     protein += e.protein;
     carbs += e.carbs;
     fat += e.fat;
+    e.micros.forEach((k, v) {
+      micros[k] = (micros[k] ?? 0) + v;
+    });
+  }
+
+  void addTotals(Totals other) {
+    calories += other.calories;
+    protein += other.protein;
+    carbs += other.carbs;
+    fat += other.fat;
+    other.micros.forEach((k, v) {
+      micros[k] = (micros[k] ?? 0) + v;
+    });
+  }
+
+  Totals dividedBy(num n) {
+    if (n <= 0) return Totals();
+    final out = Totals()
+      ..calories = calories / n
+      ..protein = protein / n
+      ..carbs = carbs / n
+      ..fat = fat / n;
+    micros.forEach((k, v) => out.micros[k] = v / n);
+    return out;
   }
 }

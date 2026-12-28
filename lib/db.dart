@@ -18,7 +18,7 @@ class AppDatabase {
     final path = p.join(await getDatabasesPath(), 'calosnap.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (db, v) async {
         await db.execute('''
           CREATE TABLE food_entries(
@@ -28,6 +28,7 @@ class AppDatabase {
             meal TEXT NOT NULL,
             name TEXT NOT NULL,
             grams REAL, calories REAL, protein REAL, carbs REAL, fat REAL,
+            micros TEXT,
             imagePath TEXT, note TEXT,
             updatedAt INTEGER NOT NULL,
             deleted INTEGER NOT NULL DEFAULT 0
@@ -42,6 +43,11 @@ class AppDatabase {
             deleted INTEGER NOT NULL DEFAULT 0
           )''');
         await db.execute('CREATE INDEX idx_weight_date ON weights(date)');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE food_entries ADD COLUMN micros TEXT');
+        }
       },
     );
   }

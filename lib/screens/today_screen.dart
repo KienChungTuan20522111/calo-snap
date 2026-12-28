@@ -12,6 +12,7 @@ import '../db.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../state.dart';
+import '../utils/micronutrients.dart';
 import '../widgets/common.dart';
 import 'analyze_screen.dart';
 
@@ -39,7 +40,9 @@ Color mealColor(MealType m) => switch (m) {
     };
 
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key});
+  final VoidCallback? onOpenNutrition;
+
+  const TodayScreen({super.key, this.onOpenNutrition});
 
   @override
   State<TodayScreen> createState() => TodayScreenState();
@@ -233,6 +236,7 @@ class TodayScreenState extends State<TodayScreen> {
         protein: picked.protein,
         carbs: picked.carbs,
         fat: picked.fat,
+        micros: picked.micros,
         updatedAt: now.millisecondsSinceEpoch,
       ),
     );
@@ -551,6 +555,12 @@ class TodayScreenState extends State<TodayScreen> {
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 10),
+            _TodayMicroCard(
+              totals: totals,
+              goal: goal,
+              onTap: widget.onOpenNutrition,
             ),
             const SizedBox(height: 12),
             // Direct 1-Tap Quick Action Bar: Instant Camera + Gallery pill + Describe AI
@@ -960,6 +970,146 @@ class _QuickAiButton extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayMicroCard extends StatelessWidget {
+  final Totals totals;
+  final int goal;
+  final VoidCallback? onTap;
+
+  const _TodayMicroCard({
+    required this.totals,
+    required this.goal,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
+    final lang = state.languageCode;
+    final report = DietAdvisor.analyze(
+      totals: totals,
+      profile: state.profile,
+      calorieGoal: goal,
+      macroGoals: state.macros,
+      lang: lang,
+    );
+
+    final fiberSpec = nutrientSpecByKey('fiber')!;
+    final sugarSpec = nutrientSpecByKey('sugar')!;
+    final sodiumSpec = nutrientSpecByKey('sodium')!;
+    final fiberTarget = fiberSpec.targetFor(state.profile, goal);
+    final sugarTarget = sugarSpec.targetFor(state.profile, goal);
+    final sodiumTarget = sodiumSpec.targetFor(state.profile, goal);
+
+    final topGaps = report.gaps.take(3).map((g) => g.label).join(', ');
+    final topFoods = <String>{
+      for (final g in report.gaps.take(2))
+        if (g.foods.isNotEmpty) g.foods.first.title(lang),
+    }.join(', ');
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const IconBadge(
+                    icon: Icons.spa_rounded,
+                    color: Color(0xFF10B981),
+                    size: 36,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      context.t('todayMicroCardTitle'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ),
+                  if (totals.calories > 0)
+                    MacroPill(
+                      text: '${report.score}/100',
+                      color: const Color(0xFF10B981),
+                    ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  MacroPill(
+                    text:
+                        '${fiberSpec.label(lang)}: ${fmt1(totals.micro('fiber'))}/${fmt0(fiberTarget)}g',
+                    color: fiberSpec.color,
+                  ),
+                  MacroPill(
+                    text:
+                        '${sugarSpec.label(lang)}: ${fmt0(totals.micro('sugar'))}/${fmt0(sugarTarget)}g',
+                    color: totals.micro('sugar') > sugarTarget
+                        ? cs.error
+                        : sugarSpec.color,
+                  ),
+                  MacroPill(
+                    text:
+                        '${sodiumSpec.label(lang)}: ${fmt0(totals.micro('sodium'))}/${fmt0(sodiumTarget)}mg',
+                    color: totals.micro('sodium') > sodiumTarget
+                        ? cs.error
+                        : sodiumSpec.color,
+                  ),
+                ],
+              ),
+              if (totals.calories > 0 &&
+                  (report.warnings.isNotEmpty || report.gaps.isNotEmpty)) ...[
+                const SizedBox(height: 8),
+                if (report.warnings.isNotEmpty)
+                  Text(
+                    context.t('watchLimitHint', {
+                      'list': report.warnings
+                          .map((w) => w.nutrientLabel)
+                          .join(', '),
+                    }),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: cs.error,
+                    ),
+                  ),
+                if (topGaps.isNotEmpty)
+                  Text(
+                    '${context.t('needMoreHint', {'list': topGaps})}'
+                    '${topFoods.isNotEmpty ? ' • ${context.t('tryEatingHint', {'foods': topFoods})}' : ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:calo_snap/models.dart';
 import 'package:calo_snap/services/backup_service.dart';
 import 'package:calo_snap/services/gemini_service.dart';
+import 'package:calo_snap/utils/micronutrients.dart';
 import 'package:calo_snap/utils/nutrition.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,7 +41,7 @@ void main() {
     expect(bmiCategoryKey(24.22), 'bmiOver');
   });
 
-  test('FoodEntry, WeightLog, DetectedFood and BackupService decode roundtrip', () {
+  test('FoodEntry, WeightLog, DetectedFood and BackupService decode roundtrip with micros', () {
     final food = FoodEntry(
       id: 'f1',
       date: '2026-12-22',
@@ -52,15 +53,48 @@ void main() {
       protein: 28,
       carbs: 58,
       fat: 14,
+      micros: {
+        'fiber': 2.5,
+        'sodium': 1450,
+        'iron': 3.2,
+        'vitB12': 2.1,
+      },
       imagePath: '/tmp/local.jpg',
       updatedAt: 2000,
     );
+
+    // SQLite map roundtrip (micros stored as JSON string)
+    final dbRow = food.toMap();
+    expect(dbRow['micros'], isA<String>());
+    final fromDb = FoodEntry.fromMap(dbRow);
+    expect(fromDb.micro('sodium'), 1450);
+    expect(fromDb.micro('iron'), closeTo(3.2, 0.01));
+
+    // Export JSON roundtrip (micros stored as Map, backward-compatible)
     final exported = food.toJson();
     expect(exported.containsKey('imagePath'), isFalse);
+    expect(exported['micros'], isA<Map>());
     final restored = FoodEntry.fromMap(exported);
     expect(restored.name, 'Phở bò tái');
     expect(restored.calories, 480);
     expect(restored.meal, MealType.breakfast);
+    expect(restored.micro('fiber'), 2.5);
+
+    // Legacy v1.2 entry without micros field decodes cleanly
+    final legacy = FoodEntry.fromMap({
+      'id': 'legacy1',
+      'date': '2026-12-20',
+      'time': 500,
+      'meal': 'lunch',
+      'name': 'Cơm gà',
+      'grams': 300,
+      'calories': 520,
+      'protein': 30,
+      'carbs': 60,
+      'fat': 16,
+      'updatedAt': 1000,
+    });
+    expect(legacy.micros, isEmpty);
 
     final detected = DetectedFood.fromJson({
       'name': 'Cơm tấm sườn',
@@ -70,9 +104,12 @@ void main() {
       'carbs': 75,
       'fat': 21,
       'confidence': 0.9,
+      'micros': {'fiber': 3.4, 'sodium': 980, 'iron': '2.8'},
     });
     expect(detected.grams, 380);
     expect(detected.confidence, 0.9);
+    expect(detected.micros['sodium'], 980);
+    expect(detected.micros['iron'], closeTo(2.8, 0.01));
 
     final rawBackup = jsonEncode({
       'app': 'CaloSnap',
@@ -86,5 +123,58 @@ void main() {
     final decoded = BackupService.decode(rawBackup);
     expect((decoded['foods'] as List).length, 1);
     expect(() => BackupService.decode('{"app":"Other"}'), throwsFormatException);
+  });
+
+  test('Micronutrient RDA targets, limits and DietAdvisor suggestions work', () {
+    final nowYear = DateTime.now().year;
+    final femaleProfile = UserProfile(
+      gender: Gender.female,
+      birthYear: nowYear - 28,
+      heightCm: 160,
+      startWeightKg: 55,
+      targetWeightKg: 52,
+    );
+    final totals = Totals();
+    totals.add(
+      FoodEntry(
+        id: 'e1',
+        date: '2026-12-27',
+        time: 1000,
+        meal: MealType.lunch,
+        name: 'Mì gói + xúc xích',
+        grams: 350,
+        calories: 520,
+        protein: 14,
+        carbs: 68,
+        fat: 21,
+        micros: {
+          'fiber': 2.0,
+          'sodium': 2250, // exceeds 2000mg WHO limit
+          'sugar': 8,
+          'satFat': 9,
+          'iron': 1.5, // female <=50 needs 18mg
+          'calcium': 60, // needs 1000mg
+        },
+        updatedAt: 1000,
+      ),
+    );
+
+    final goal = 1600;
+    final macros = macroGoals(femaleProfile, goal);
+    final report = DietAdvisor.analyze(
+      totals: totals,
+      profile: femaleProfile,
+      calorieGoal: goal,
+      macroGoals: macros,
+      lang: 'vi',
+    );
+
+    // Sodium exceeded -> warning triggered
+    expect(report.warnings.any((w) => w.key == 'sodium'), isTrue);
+    // Iron, Calcium, Fiber, Protein should appear in gaps with Vietnamese food recommendations
+    expect(report.gaps.any((g) => g.key == 'iron' && g.foods.isNotEmpty), isTrue);
+    expect(report.gaps.any((g) => g.key == 'calcium' && g.foods.isNotEmpty), isTrue);
+    expect(report.gaps.any((g) => g.key == 'fiber' && g.foods.isNotEmpty), isTrue);
+    expect(report.score, inInclusiveRange(1, 95));
   });
 }

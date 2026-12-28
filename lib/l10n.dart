@@ -366,6 +366,103 @@ const Map<String, Map<String, String>> _strings = {
     'vi': 'Đã gửi yêu cầu ghim Widget ra màn hình chính!',
     'en': 'Widget pin request sent to launcher!'
   },
+  // v1.3 Micronutrients & Diet Suggestions
+  'navNutrition': {'vi': 'Dinh dưỡng', 'en': 'Nutrition'},
+  'nutritionTitle': {'vi': 'Dinh dưỡng & Gợi ý ăn', 'en': 'Nutrients & Diet'},
+  'todayIntake': {'vi': 'Hôm nay', 'en': 'Today'},
+  'avg7Days': {'vi': 'TB 7 ngày', 'en': '7-day avg'},
+  'nutritionScore': {'vi': 'Điểm cân bằng dinh dưỡng', 'en': 'Nutrient balance score'},
+  'nutritionScoreSub': {
+    'vi': 'Đánh giá độ phủ Đạm, Chất xơ, Vitamin, Khoáng chất & ngưỡng an toàn',
+    'en': 'Tracks macro, fiber, vitamin & mineral coverage vs upper limits'
+  },
+  'targetsMet': {
+    'vi': '{n}/{total} vi chất đạt chuẩn',
+    'en': '{n}/{total} targets met'
+  },
+  'limitsAlert': {
+    'vi': '{n} chỉ số vượt/sát ngưỡng',
+    'en': '{n} limits to watch'
+  },
+  'dietSuggestions': {
+    'vi': 'Gợi ý chế độ ăn theo mức tiêu thụ',
+    'en': 'Diet suggestions for current intake'
+  },
+  'whatToEatTitle': {
+    'vi': 'Ăn gì để bù dưỡng chất đang thiếu?',
+    'en': 'What to eat to fill nutrient gaps?'
+  },
+  'lackingTag': {'vi': 'Thiếu {val} {unit}', 'en': 'Need +{val} {unit}'},
+  'excessWarnings': {
+    'vi': 'Cảnh báo vượt / sát ngưỡng giới hạn',
+    'en': 'Upper-limit warnings'
+  },
+  'quickLogBtn': {'vi': '+ Ghi món', 'en': '+ Quick log'},
+  'loggedFoodMsg': {
+    'vi': 'Đã ghi "{name}" vào {meal}!',
+    'en': 'Logged "{name}" to {meal}!'
+  },
+  'allBalancedTitle': {
+    'vi': 'Chế độ ăn đang rất cân đối!',
+    'en': 'Great nutrient balance!'
+  },
+  'allBalancedSub': {
+    'vi': 'Bạn đã đáp ứng tốt các nhóm Đạm, Chất xơ, Vitamin & Khoáng chất quan trọng trong ngưỡng an toàn.',
+    'en': 'You have covered key macros, fiber, vitamins & minerals within healthy limits.'
+  },
+  'noIntakeYetAdvice': {
+    'vi': 'Chưa có món ăn nào — hãy chụp ảnh hoặc mô tả bữa ăn để đo 15 vi chất quan trọng và nhận gợi ý món ăn bù chất.',
+    'en': 'No meals logged yet — snap or describe a meal to track 15 micronutrients and get tailored food suggestions.'
+  },
+  'aiSuggestBtn': {
+    'vi': 'AI gợi ý thực đơn bù dưỡng chất',
+    'en': 'AI meal plan for missing nutrients'
+  },
+  'aiSuggestSub': {
+    'vi': 'Gemini thiết kế 3 món Việt khớp calo còn lại & bù đúng chất đang thiếu',
+    'en': 'Gemini designs 3 dishes matching remaining kcal & lacking nutrients'
+  },
+  'aiSuggestLoading': {
+    'vi': 'Gemini đang lên thực đơn bù dưỡng chất...',
+    'en': 'Gemini is crafting nutrient-targeted dishes...'
+  },
+  'aiTipsTitle': {
+    'vi': 'Mẹo phối hợp tăng hấp thu',
+    'en': 'Absorption & meal tips'
+  },
+  'groupExtendedMacros': {
+    'vi': 'Chất đa lượng mở rộng & Giới hạn',
+    'en': 'Extended Macros & Upper Limits'
+  },
+  'groupMinerals': {
+    'vi': 'Khoáng chất & Điện giải',
+    'en': 'Minerals & Electrolytes'
+  },
+  'groupVitamins': {'vi': 'Vitamin thiết yếu', 'en': 'Essential Vitamins'},
+  'statusLow': {'vi': 'Thiếu', 'en': 'Low'},
+  'statusNear': {'vi': 'Gần đạt', 'en': 'Near'},
+  'statusMet': {'vi': 'Đạt', 'en': 'Met'},
+  'statusSafe': {'vi': 'An toàn', 'en': 'Safe'},
+  'statusWatch': {'vi': 'Sát ngưỡng', 'en': 'Watch'},
+  'statusExcess': {'vi': 'Vượt ngưỡng', 'en': 'Excess'},
+  'limitPrefix': {'vi': 'Giới hạn ≤', 'en': 'Limit ≤'},
+  'targetPrefix': {'vi': 'Mục tiêu ≥', 'en': 'Target ≥'},
+  'microsEditorTitle': {
+    'vi': 'Vi chất dinh dưỡng ({n} chỉ số có dữ liệu)',
+    'en': 'Micronutrients ({n} populated)'
+  },
+  'topFoodsFor': {
+    'vi': 'Thực phẩm gợi ý giàu {name}',
+    'en': 'Suggested foods rich in {name}'
+  },
+  'todayMicroCardTitle': {
+    'vi': 'Vi chất & Gợi ý ăn uống',
+    'en': 'Micronutrients & Diet Guide'
+  },
+  'viewDetails': {'vi': 'Chi tiết', 'en': 'Details'},
+  'needMoreHint': {'vi': 'Đang thiếu: {list}', 'en': 'Low on: {list}'},
+  'tryEatingHint': {'vi': 'Nên ăn thêm: {foods}', 'en': 'Try eating: {foods}'},
+  'watchLimitHint': {'vi': 'Chú ý ngưỡng: {list}', 'en': 'Watch limit: {list}'},
 };
 
 extension L10nX on BuildContext {

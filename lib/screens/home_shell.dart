@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../services/widget_service.dart';
+import 'nutrition_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'today_screen.dart';
@@ -53,7 +54,11 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final pages = [
-      TodayScreen(key: _todayKey),
+      TodayScreen(
+        key: _todayKey,
+        onOpenNutrition: () => setState(() => _index = 1),
+      ),
+      const NutritionScreen(),
       const WeightScreen(),
       const StatsScreen(),
       const SettingsScreen(),
@@ -76,6 +81,11 @@ class _HomeShellState extends State<HomeShell> {
               icon: const Icon(Icons.bolt_outlined),
               selectedIcon: const Icon(Icons.bolt_rounded),
               label: context.t('navToday'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.spa_outlined),
+              selectedIcon: const Icon(Icons.spa_rounded),
+              label: context.t('navNutrition'),
             ),
             NavigationDestination(
               icon: const Icon(Icons.monitor_weight_outlined),

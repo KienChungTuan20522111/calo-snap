@@ -10,6 +10,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../services/gemini_service.dart';
 import '../state.dart';
+import '../utils/micronutrients.dart';
 import '../widgets/common.dart';
 import 'settings_screen.dart';
 
@@ -25,6 +26,9 @@ class _ItemDraft {
   final protein = TextEditingController();
   final carbs = TextEditingController();
   final fat = TextEditingController();
+  final Map<String, TextEditingController> microCtrls = {
+    for (final s in kNutrientSpecs) s.key: TextEditingController(),
+  };
   double confidence;
 
   final DetectedFood base;
@@ -36,6 +40,11 @@ class _ItemDraft {
     applyFactor(1);
   }
 
+  String _fmtMicro(NutrientSpec s, double v) {
+    if (v <= 0) return '';
+    return s.decimals > 0 ? fmt1(v) : fmt0(v);
+  }
+
   void applyFactor(double f) {
     itemScale = f;
     grams.text = fmt0(base.grams * f);
@@ -43,6 +52,10 @@ class _ItemDraft {
     protein.text = fmt1(base.protein * f);
     carbs.text = fmt1(base.carbs * f);
     fat.text = fmt1(base.fat * f);
+    for (final s in kNutrientSpecs) {
+      final raw = (base.micros[s.key] ?? 0) * f;
+      microCtrls[s.key]!.text = _fmtMicro(s, raw);
+    }
     _lastGrams = base.grams * f;
   }
 
@@ -62,6 +75,12 @@ class _ItemDraft {
     protein.text = fmt1((parseNum(protein.text) ?? 0) * r);
     carbs.text = fmt1((parseNum(carbs.text) ?? 0) * r);
     fat.text = fmt1((parseNum(fat.text) ?? 0) * r);
+    for (final s in kNutrientSpecs) {
+      final cur = parseNum(microCtrls[s.key]!.text) ?? 0;
+      if (cur > 0) {
+        microCtrls[s.key]!.text = _fmtMicro(s, cur * r);
+      }
+    }
     _lastGrams = g;
   }
 
@@ -70,9 +89,27 @@ class _ItemDraft {
   double get proteinValue => parseNum(protein.text) ?? 0;
   double get carbsValue => parseNum(carbs.text) ?? 0;
   double get fatValue => parseNum(fat.text) ?? 0;
+  double microValue(String key) => parseNum(microCtrls[key]?.text ?? '') ?? 0;
+
+  Map<String, double> get microsMap {
+    final out = <String, double>{};
+    for (final s in kNutrientSpecs) {
+      final v = microValue(s.key);
+      if (v > 0) out[s.key] = v;
+    }
+    return out;
+  }
 
   void dispose() {
-    for (final c in [name, grams, kcal, protein, carbs, fat]) {
+    for (final c in [
+      name,
+      grams,
+      kcal,
+      protein,
+      carbs,
+      fat,
+      ...microCtrls.values,
+    ]) {
       c.dispose();
     }
   }
@@ -266,6 +303,7 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
           protein: parseNum(i.protein.text) ?? 0,
           carbs: parseNum(i.carbs.text) ?? 0,
           fat: parseNum(i.fat.text) ?? 0,
+          micros: i.microsMap,
           imagePath: widget.imagePath,
           note: _hint.text.trim().isEmpty ? null : _hint.text.trim(),
           updatedAt: now.millisecondsSinceEpoch,
@@ -984,9 +1022,84 @@ class _AnalyzeScreenState extends State<AnalyzeScreen> {
                   _numField(i.fat, context.t('fatG')),
                 ],
               ),
+              const SizedBox(height: 6),
+              _MicrosExpansionEditor(
+                draft: i,
+                onInteract: () {
+                  _cancelCountdown();
+                  setState(() {});
+                },
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MicrosExpansionEditor extends StatelessWidget {
+  final _ItemDraft draft;
+  final VoidCallback? onInteract;
+
+  const _MicrosExpansionEditor({required this.draft, this.onInteract});
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.watch<AppState>().languageCode;
+    final populated = draft.microsMap.length;
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
+        leading: const Icon(
+          Icons.spa_outlined,
+          size: 19,
+          color: Color(0xFF10B981),
+        ),
+        title: Text(
+          context.t('microsEditorTitle', {'n': populated}),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        children: [
+          for (var idx = 0; idx < kNutrientSpecs.length; idx += 3)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  for (var j = 0; j < 3; j++) ...[
+                    if (j > 0) const SizedBox(width: 8),
+                    if (idx + j < kNutrientSpecs.length)
+                      Expanded(
+                        child: Builder(
+                          builder: (_) {
+                            final spec = kNutrientSpecs[idx + j];
+                            return TextField(
+                              controller: draft.microCtrls[spec.key],
+                              onTap: onInteract,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              style: const TextStyle(fontSize: 13),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                labelText:
+                                    '${spec.label(lang)} (${spec.unit})',
+                              ),
+                              onChanged: (_) => onInteract?.call(),
+                            );
+                          },
+                        ),
+                      )
+                    else
+                      const Expanded(child: SizedBox()),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1019,6 +1132,7 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
       protein: widget.entry.protein,
       carbs: widget.entry.carbs,
       fat: widget.entry.fat,
+      micros: widget.entry.micros,
     ),
   );
   late MealType _meal = widget.entry.meal;
@@ -1039,6 +1153,7 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
       ..protein = parseNum(_draft.protein.text) ?? 0
       ..carbs = parseNum(_draft.carbs.text) ?? 0
       ..fat = parseNum(_draft.fat.text) ?? 0
+      ..micros = _draft.microsMap
       ..meal = _meal
       ..updatedAt = DateTime.now().millisecondsSinceEpoch;
     await AppDatabase.instance.upsertFood(e);
@@ -1127,7 +1242,12 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
                 _num(
                   _draft.grams,
                   context.t('grams'),
-                  onChanged: _autoScale ? _draft.onGramsChanged : null,
+                  onChanged: _autoScale
+                      ? () {
+                          _draft.onGramsChanged();
+                          setState(() {});
+                        }
+                      : null,
                 ),
                 const SizedBox(width: 8),
                 _num(_draft.kcal, context.t('calories')),
@@ -1142,6 +1262,11 @@ class _FoodEntryEditorState extends State<_FoodEntryEditor> {
                 const SizedBox(width: 8),
                 _num(_draft.fat, context.t('fatG')),
               ],
+            ),
+            const SizedBox(height: 6),
+            _MicrosExpansionEditor(
+              draft: _draft,
+              onInteract: () => setState(() {}),
             ),
             const SizedBox(height: 16),
             Row(
